@@ -33,54 +33,66 @@ export function Header({
         {/* Brand Lockup */}
         <a
           href="#top"
-          className="flex min-w-0 items-center gap-2.5 focus:outline-none"
+          className="flex shrink-0 items-center gap-2.5 focus:outline-none"
           aria-label="Zenith Wealth Terminal"
         >
           <ZenithLogoIcon className="h-9 w-9 shrink-0" />
           <div className="min-w-0 leading-tight">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="text-sm font-bold tracking-[0.14em] text-[var(--zw-ink)] sm:hidden">
                 ZENITH
               </span>
-              <span className="hidden text-[15px] font-bold tracking-[0.14em] text-[var(--zw-ink)] sm:inline">
+              <span className="hidden whitespace-nowrap text-[14px] font-bold tracking-[0.12em] text-[var(--zw-ink)] sm:inline">
                 ZENITH WEALTH
               </span>
-              <span className="hidden rounded border border-[#d4a853]/35 bg-[#d4a853]/12 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold tracking-wider text-[#d4a853] sm:inline-block">
-                V4.2
+              <span className="hidden whitespace-nowrap rounded border border-[#d4a853]/45 bg-[#d4a853]/14 px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold tracking-wider text-[#d4a853] sm:inline-block">
+                V2.0 PRO
               </span>
             </div>
-            <p className="hidden truncate font-mono-tabular text-[10px] tracking-[0.16em] text-[var(--zw-ink-muted)] sm:block">
+            <p className="hidden whitespace-nowrap font-mono-tabular text-[10px] tracking-[0.14em] text-[var(--zw-ink-muted)] sm:block">
               {t.brandSubtitle}
             </p>
           </div>
         </a>
 
         {/* Desktop Nav */}
-        <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary Navigation">
+        <nav className="hidden items-center gap-5 xl:flex" aria-label="Primary Navigation">
           <a
             href="#fire-simulator"
-            className="text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
+            className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
           >
             {t.navFire}
           </a>
           <a
             href="#portfolio-optimizer"
-            className="text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
+            className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
           >
             {t.navPortfolio}
           </a>
           <a
+            href="#stress-test"
+            className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
+          >
+            {t.navStress}
+          </a>
+          <a
+            href="#tax-goals"
+            className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
+          >
+            {t.navTaxGoals}
+          </a>
+          <a
             href="#private-advisory"
-            className="text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
+            className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
           >
             {t.navAdvisory}
           </a>
           <button
             type="button"
             onClick={onOpenSavedPlans}
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-gold)]"
+            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-gold)]"
           >
-            <BookmarkIcon className="h-3.5 w-3.5" />
+            <BookmarkIcon className="h-3.5 w-3.5 shrink-0" />
             <span>{t.navPlans}</span>
             <span className="rounded-full bg-[#d4a853]/18 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-[#d4a853]">
               {savedPlansCount}
@@ -165,22 +177,22 @@ export function Header({
             {theme === 'dark' ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
           </button>
 
-          {/* Saved Plans Mobile Button */}
+          {/* Saved Plans Mobile/Compact Button */}
           <button
             type="button"
             onClick={onOpenSavedPlans}
             aria-label={t.navPlans}
-            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink-muted)] transition-colors hover:border-[#d4a853]/60 hover:text-[var(--zw-gold)] lg:hidden"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--zw-border)] bg-[var(--zw-surface)] text-[var(--zw-ink-muted)] transition-colors hover:border-[#d4a853]/60 hover:text-[var(--zw-gold)] xl:hidden"
           >
             <BookmarkIcon className="h-4 w-4" />
           </button>
 
-          {/* Print A4 Blueprint Button */}
+          {/* Print A4 Mandate Button */}
           <button
             type="button"
             onClick={onPrintBlueprint}
             data-testid="print-blueprint-btn"
-            className="hidden cursor-pointer items-center gap-1.5 rounded-lg border border-[#d4a853]/45 bg-[#d4a853]/12 px-3 py-1.5 text-xs font-semibold text-[#d4a853] transition-colors hover:bg-[#d4a853] hover:text-[#070a0f] md:inline-flex"
+            className="hidden shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#d4a853]/45 bg-[#d4a853]/12 px-3 py-1.5 text-xs font-semibold text-[#d4a853] transition-colors hover:bg-[#d4a853] hover:text-[#070a0f] md:inline-flex"
           >
             <PrinterIcon className="h-3.5 w-3.5" />
             <span>{t.printBlueprint}</span>

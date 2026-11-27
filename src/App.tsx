@@ -4,9 +4,11 @@ import type {
   AssetClassId,
   Currency,
   HoldingsMap,
+  LifeGoal,
   Locale,
   SavedWealthPlan,
   Theme,
+  VietnamTaxConfig,
   WealthSimulationInput,
   WeightMap,
 } from './types/wealth';
@@ -17,10 +19,23 @@ import {
   applyRebalanceToHoldings,
   createDefaultHoldings,
   createDefaultWeights,
-  generateEfficientFrontier,
   generateRebalanceTickets,
   normalizeWeights,
 } from './engines/portfolio';
+import {
+  buildMarkowitzFrontier,
+  evaluateFrontierEfficiencyGap,
+} from './engines/frontierEngine';
+import {
+  buildDefensiveHedgeWeights,
+  runHistoricalStressTestSuite,
+} from './engines/stressTestEngine';
+import {
+  DEFAULT_VIETNAM_TAX_CONFIG,
+  calculateVietnamTaxFeeDrag,
+  createDefaultLifeGoals,
+  evaluateMultiGoalPlan,
+} from './engines/taxGoalsEngine';
 import {
   buildRebalanceCsvBom,
   buildWealthProjectionCsvBom,
@@ -30,6 +45,8 @@ import { loadSavedPlans, persistSavedPlans } from './engines/storage';
 import { Header } from './components/Header';
 import { FireSimulatorSection } from './components/FireSimulatorSection';
 import { PortfolioOptimizerSection } from './components/PortfolioOptimizerSection';
+import { StressTestSection } from './components/StressTestSection';
+import { TaxAndGoalsSection } from './components/TaxAndGoalsSection';
 import { AdvisorySection } from './components/AdvisorySection';
 import { BookingModal } from './components/BookingModal';
 import { SavedPlansDrawer } from './components/SavedPlansDrawer';
@@ -47,6 +64,8 @@ export default function App() {
   );
   const [targetWeights, setTargetWeights] = useState<WeightMap>(createDefaultWeights);
   const [currentHoldings, setCurrentHoldings] = useState<HoldingsMap>(createDefaultHoldings);
+  const [taxConfig, setTaxConfig] = useState<VietnamTaxConfig>(DEFAULT_VIETNAM_TAX_CONFIG);
+  const [lifeGoals, setLifeGoals] = useState<LifeGoal[]>(() => createDefaultLifeGoals(19_500_000_000));
 
   const [savedPlans, setSavedPlans] = useState<SavedWealthPlan[]>(() => loadSavedPlans());
   const [plansDrawerOpen, setPlansDrawerOpen] = useState(false);
@@ -66,7 +85,7 @@ export default function App() {
     root.lang = locale;
   }, [theme, locale]);
 
-  // Persist saved plans to localStorage
+  // Persist Client Wealth Profiles to localStorage
   useEffect(() => {
     persistSavedPlans(savedPlans);
   }, [savedPlans]);
@@ -75,12 +94,16 @@ export default function App() {
     setToastMessage(msg);
     window.setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 2600);
+    }, 2800);
   };
 
   // Core quantitative computations
   const portfolioMetrics = useMemo(() => analyzePortfolio(targetWeights), [targetWeights]);
-  const efficientFrontier = useMemo(() => generateEfficientFrontier(), []);
+  const efficientFrontier = useMemo(() => buildMarkowitzFrontier(), []);
+  const efficiencyGap = useMemo(
+    () => evaluateFrontierEfficiencyGap(targetWeights, efficientFrontier),
+    [targetWeights, efficientFrontier],
+  );
 
   const effectiveSimInput = useMemo<WealthSimulationInput>(() => {
     if (simulationInput.riskProfile === 'portfolio') {
@@ -103,6 +126,51 @@ export default function App() {
     [currentHoldings, targetWeights],
   );
 
+  // Historical Crisis Stress-Test Replay across 4 macro regimes
+  const stressSuite = useMemo(() => {
+    const activePortfolioAum = Math.max(
+      rebalanceSummary.totalPortfolioVnd,
+      simulationInput.initialCapitalVnd,
+    );
+    return runHistoricalStressTestSuite(
+      targetWeights,
+      activePortfolioAum,
+      simulationInput.monthlyRetirementExpenseVnd,
+      efficientFrontier.maxSharpe.weights,
+    );
+  }, [
+    targetWeights,
+    rebalanceSummary.totalPortfolioVnd,
+    simulationInput.initialCapitalVnd,
+    simulationInput.monthlyRetirementExpenseVnd,
+    efficientFrontier.maxSharpe.weights,
+  ]);
+
+  // Vietnam Tax & Fee Drag Optimizer (10-30 Years)
+  const taxResult = useMemo(
+    () =>
+      calculateVietnamTaxFeeDrag({
+        initialCapitalVnd: simulationInput.initialCapitalVnd,
+        monthlyContributionVnd: simulationInput.monthlyContributionVnd,
+        metrics: portfolioMetrics,
+        weights: targetWeights,
+        config: taxConfig,
+      }),
+    [
+      simulationInput.initialCapitalVnd,
+      simulationInput.monthlyContributionVnd,
+      portfolioMetrics,
+      targetWeights,
+      taxConfig,
+    ],
+  );
+
+  // Multi-Milestone Life Goals Waterfall
+  const goalsResult = useMemo(
+    () => evaluateMultiGoalPlan(lifeGoals, simulation, simulation.appliedReturnPct),
+    [lifeGoals, simulation],
+  );
+
   // Handlers
   const handleUpdateSimInput = (patch: Partial<WealthSimulationInput>) => {
     setSimulationInput((prev) => ({ ...prev, ...patch }));
@@ -112,8 +180,17 @@ export default function App() {
     setTargetWeights((prev) => normalizeWeights(prev, assetId, nextWeight));
   };
 
-  const handleSelectPreset = (weights: WeightMap) => {
-    setTargetWeights(normalizeWeights(weights));
+  const handleSelectPreset = (weights: WeightMap, label?: string) => {
+    const normalized = normalizeWeights(weights);
+    setTargetWeights(normalized);
+    if (label) {
+      const m = analyzePortfolio(normalized);
+      showToast(
+        locale === 'vi'
+          ? `Đã tối ưu sang ${label} — Sharpe ${m.sharpeRatio.toFixed(2)} (μ ${m.expectedReturnPct}% · σ ${m.volatilityPct}%)`
+          : `Adopted ${label} — Sharpe ${m.sharpeRatio.toFixed(2)} (μ ${m.expectedReturnPct}% · σ ${m.volatilityPct}%)`,
+      );
+    }
   };
 
   const handleHoldingChange = (assetId: AssetClassId, amountVnd: number) => {
@@ -157,6 +234,49 @@ export default function App() {
     );
   };
 
+  const handleApplyDefensiveHedge = () => {
+    const hedged = buildDefensiveHedgeWeights(targetWeights);
+    setTargetWeights(hedged);
+    showToast(
+      locale === 'vi'
+        ? 'Đã dịch chuyển +10% sang Vàng SJC & Tiền mặt dự phòng khủng hoảng'
+        : 'Shifted +10% into SJC Gold & High-Yield Cash crisis buffer',
+    );
+  };
+
+  const handleApplyMaxSharpeFromStress = () => {
+    handleSelectPreset(efficientFrontier.maxSharpe.weights, t.frontierMaxSharpe);
+  };
+
+  const handleUpdateTaxConfig = (patch: Partial<VietnamTaxConfig>) => {
+    setTaxConfig((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleUpdateGoal = (goalId: string, patch: Partial<LifeGoal>) => {
+    setLifeGoals((prev) => prev.map((g) => (g.id === goalId ? { ...g, ...patch } : g)));
+  };
+
+  const handleSyncRetirementGoal = () => {
+    setLifeGoals((prev) =>
+      prev.map((g) =>
+        g.category === 'retirement'
+          ? {
+              ...g,
+              targetAmountRealVnd: Math.max(5_000_000_000, Math.round(simulation.fireTargetRealVnd)),
+              targetYearOffset: simulationInput.horizonYears,
+              goalInflationPct: simulationInput.annualInflationPct,
+              enabled: true,
+            }
+          : g,
+      ),
+    );
+    showToast(
+      locale === 'vi'
+        ? 'Đã đồng bộ mục tiêu Hưu trí từ Ngưỡng FIRE & Chân trời Monte Carlo'
+        : 'Retirement milestone synced to live FIRE target & horizon',
+    );
+  };
+
   const handleExportWealthCsv = () => {
     const csv = buildWealthProjectionCsvBom(simulation, currency, locale);
     triggerTextDownload(
@@ -189,17 +309,20 @@ export default function App() {
     const newPlan: SavedWealthPlan = {
       id: `plan-${Date.now()}`,
       name,
+      clientTier: 'PRIVATE VIP PRO',
       savedAtIso: new Date().toISOString(),
       simulationInput: effectiveSimInput,
       targetWeights: { ...targetWeights },
       currentHoldings: { ...currentHoldings },
+      taxConfig: { ...taxConfig },
+      lifeGoals: lifeGoals.map((g) => ({ ...g })),
       summaryP50RealVnd: simulation.finalPoint.p50Real,
       summarySuccessPct: simulation.successProbabilityPct,
       summarySharpe: portfolioMetrics.sharpeRatio,
     };
     setSavedPlans((prev) => [newPlan, ...prev]);
     showToast(
-      locale === 'vi' ? `Đã lưu kế hoạch "${name}" vào thiết bị` : `Saved "${name}" to browser vault`,
+      locale === 'vi' ? `Đã lưu hồ sơ "${name}" vào thiết bị` : `Saved client profile "${name}"`,
     );
   };
 
@@ -207,8 +330,14 @@ export default function App() {
     setSimulationInput(plan.simulationInput);
     setTargetWeights(normalizeWeights(plan.targetWeights));
     setCurrentHoldings(plan.currentHoldings);
+    if (plan.taxConfig) {
+      setTaxConfig(plan.taxConfig);
+    }
+    if (plan.lifeGoals && plan.lifeGoals.length > 0) {
+      setLifeGoals(plan.lifeGoals);
+    }
     showToast(
-      locale === 'vi' ? `Đã nạp kịch bản "${plan.name}"` : `Loaded blueprint "${plan.name}"`,
+      locale === 'vi' ? `Đã nạp hồ sơ "${plan.name}"` : `Loaded client profile "${plan.name}"`,
     );
   };
 
@@ -259,6 +388,7 @@ export default function App() {
             currentHoldings={currentHoldings}
             metrics={portfolioMetrics}
             frontier={efficientFrontier}
+            efficiencyGap={efficiencyGap}
             rebalanceSummary={rebalanceSummary}
             onWeightSlide={handleWeightSlide}
             onSelectPreset={handleSelectPreset}
@@ -267,6 +397,27 @@ export default function App() {
             onResetDrift={handleResetDrift}
             onExportRebalanceCsv={handleExportRebalanceCsv}
             onSyncToFire={handleSyncToFire}
+          />
+
+          <StressTestSection
+            t={t}
+            locale={locale}
+            currency={currency}
+            suite={stressSuite}
+            onApplyDefensiveHedge={handleApplyDefensiveHedge}
+            onApplyMaxSharpe={handleApplyMaxSharpeFromStress}
+          />
+
+          <TaxAndGoalsSection
+            t={t}
+            locale={locale}
+            currency={currency}
+            taxConfig={taxConfig}
+            taxResult={taxResult}
+            goalsResult={goalsResult}
+            onUpdateTaxConfig={handleUpdateTaxConfig}
+            onUpdateGoal={handleUpdateGoal}
+            onSyncRetirementGoal={handleSyncRetirementGoal}
           />
 
           <AdvisorySection
@@ -280,14 +431,18 @@ export default function App() {
         <Footer t={t} />
       </div>
 
-      {/* Printable A4 Investment Policy Statement */}
+      {/* Printable A4 Private Wealth Mandate PDF */}
       <PrintBlueprint
         locale={locale}
         currency={currency}
         simulation={simulation}
         portfolioMetrics={portfolioMetrics}
+        frontier={efficientFrontier}
         targetWeights={targetWeights}
         rebalanceSummary={rebalanceSummary}
+        stressSuite={stressSuite}
+        taxResult={taxResult}
+        goalsResult={goalsResult}
       />
 
       {/* Modals & Drawers */}

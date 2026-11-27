@@ -1,5 +1,5 @@
 import type { CopyDictionary } from '../i18n/translations';
-import { TECHCOMBANK_CONFIG } from '../engines/vietqr';
+import { MBBANK_CONFIG } from '../engines/vietqr';
 import { ZenithLogoIcon } from './Icons';
 
 interface FooterProps {
@@ -30,14 +30,14 @@ export function Footer({ t }: FooterProps) {
 
           <div className="space-y-2 md:col-span-3">
             <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-wider text-[var(--zw-gold)]">
-              Private Desk Settlement
+              Private Desk VietQR Settlement
             </div>
             <div className="space-y-1 font-mono-tabular text-xs text-[var(--zw-ink-muted)]">
-              <div>{`${TECHCOMBANK_CONFIG.bankName} · BIN ${TECHCOMBANK_CONFIG.bankBin}`}</div>
+              <div>{`${MBBANK_CONFIG.bankName} · BIN ${MBBANK_CONFIG.bankBin}`}</div>
               <div className="font-semibold text-[var(--zw-ink)]">
-                {TECHCOMBANK_CONFIG.accountNumber}
+                {MBBANK_CONFIG.accountNumber}
               </div>
-              <div>{TECHCOMBANK_CONFIG.accountName}</div>
+              <div>{MBBANK_CONFIG.accountName}</div>
             </div>
           </div>
 

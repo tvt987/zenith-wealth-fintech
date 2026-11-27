@@ -115,8 +115,11 @@ export interface FrontierPoint {
 export interface EfficientFrontierData {
   cloud: FrontierPoint[];
   frontierCurve: FrontierPoint[];
+  frontierPortfolios: FrontierPoint[];
   maxSharpe: FrontierPoint;
   minVolatility: FrontierPoint;
+  minVariance: FrontierPoint;
+  riskFreeRatePct: number;
   assetPoints: Array<{
     id: AssetClassId;
     ticker: string;
@@ -124,6 +127,158 @@ export interface EfficientFrontierData {
     volatilityPct: number;
     expectedReturnPct: number;
     color: string;
+  }>;
+}
+
+export interface FrontierEfficiencyGap {
+  sharpeGain: number;
+  returnGainAtSameVolPct: number;
+  efficiencyScorePct: number;
+  nearestFrontierPoint: FrontierPoint;
+  isOptimalSharpe: boolean;
+}
+
+export type CrisisRegimeId = 'gfc-2008' | 'covid-2020' | 'vn-bear-2022' | 'rate-spike-400bps';
+
+export type ResilienceGrade = 'FORTRESS' | 'RESILIENT' | 'MODERATE' | 'FRAGILE';
+
+export interface CrisisRegimeSpec {
+  id: CrisisRegimeId;
+  code: string;
+  period: string;
+  name: LocalizedText;
+  summary: LocalizedText;
+  troughMonth: number;
+  recoveryVelocityMultiplier: number;
+  shocks: Record<AssetClassId, number>;
+}
+
+export interface CrisisReplayPoint {
+  month: number;
+  portfolioIndex: number;
+  benchmarkIndex: number;
+  maxSharpeIndex: number;
+  portfolioDrawdownPct: number;
+}
+
+export interface AssetShockAttribution {
+  assetId: AssetClassId;
+  ticker: string;
+  name: LocalizedText;
+  color: string;
+  weightPct: number;
+  regimeShockPct: number;
+  contributionPct: number;
+  contributionVnd: number;
+}
+
+export interface CrisisSimulationResult {
+  regime: CrisisRegimeSpec;
+  portfolioImpactPct: number;
+  maxDrawdownPct: number;
+  benchmarkDrawdownPct: number;
+  maxSharpeDrawdownPct: number;
+  drawdownProtectedPct: number;
+  estimatedLossVnd: number;
+  troughValueVnd: number;
+  recoveryMonths: number;
+  benchmarkRecoveryMonths: number;
+  defensiveBufferVnd: number;
+  defensiveBufferWeightPct: number;
+  expenseRunwayMonths: number;
+  cashBufferResilienceScore: number;
+  resilienceGrade: ResilienceGrade;
+  monthlyPath: CrisisReplayPoint[];
+  assetAttribution: AssetShockAttribution[];
+}
+
+export interface StressTestSuiteResult {
+  regimes: CrisisSimulationResult[];
+  averageResilienceScore: number;
+  overallGrade: ResilienceGrade;
+  worstRegimeId: CrisisRegimeId;
+  bestProtectedRegimeId: CrisisRegimeId;
+}
+
+export interface VietnamTaxConfig {
+  horizonYears: number;
+  annualTurnoverPct: number;
+  securitiesTransferTaxPct: number;
+  dividendWithholdingTaxPct: number;
+  fundTerPct: number;
+  optimizedTerPct: number;
+}
+
+export interface TaxDragYearlyPoint {
+  year: number;
+  calendarYear: number;
+  grossWealthVnd: number;
+  netWealthVnd: number;
+  optimizedWealthVnd: number;
+  cumulativeTransferTaxVnd: number;
+  cumulativeDividendTaxVnd: number;
+  cumulativeTerFeeVnd: number;
+  totalDragVnd: number;
+}
+
+export interface VietnamTaxDragResult {
+  config: VietnamTaxConfig;
+  appliedReturnPct: number;
+  appliedDividendYieldPct: number;
+  finalGrossWealthVnd: number;
+  finalNetWealthVnd: number;
+  finalOptimizedWealthVnd: number;
+  cumulativeTransferTaxVnd: number;
+  cumulativeDividendTaxVnd: number;
+  cumulativeTerFeeVnd: number;
+  directFeeAndTaxPaidVnd: number;
+  compoundingOpportunityLossVnd: number;
+  totalWealthDragVnd: number;
+  wealthDragPct: number;
+  zenithTaxAlphaSavedVnd: number;
+  currentAnnualDragBps: number;
+  optimizedAnnualDragBps: number;
+  series: TaxDragYearlyPoint[];
+}
+
+export type LifeGoalCategory = 'retirement' | 'tuition' | 'real-estate';
+
+export interface LifeGoal {
+  id: string;
+  category: LifeGoalCategory;
+  title: LocalizedText;
+  targetYearOffset: number;
+  targetAmountRealVnd: number;
+  goalInflationPct: number;
+  enabled: boolean;
+}
+
+export interface LifeGoalEvaluation {
+  goal: LifeGoal;
+  targetCalendarYear: number;
+  futureCostNominalVnd: number;
+  availableCorpusP50RealVnd: number;
+  availableCorpusP10RealVnd: number;
+  fundedRatioPct: number;
+  shortfallRealVnd: number;
+  requiredMonthlyDcaVnd: number;
+  status: 'FULLY_FUNDED' | 'ON_TRACK' | 'GAP';
+}
+
+export interface MultiGoalPlanResult {
+  evaluations: LifeGoalEvaluation[];
+  totalGoalsRealVnd: number;
+  totalGoalsNominalVnd: number;
+  overallFundingRatioPct: number;
+  fullyFundedCount: number;
+  totalEnabledCount: number;
+  residualWealthRealVnd: number;
+  waterfallYears: Array<{
+    year: number;
+    calendarYear: number;
+    baselineP50RealVnd: number;
+    postGoalsP50RealVnd: number;
+    milestoneWithdrawalRealVnd: number;
   }>;
 }
 
@@ -166,10 +321,13 @@ export interface AdvisoryTier {
 export interface SavedWealthPlan {
   id: string;
   name: string;
+  clientTier?: string;
   savedAtIso: string;
   simulationInput: WealthSimulationInput;
   targetWeights: WeightMap;
   currentHoldings: HoldingsMap;
+  taxConfig?: VietnamTaxConfig;
+  lifeGoals?: LifeGoal[];
   summaryP50RealVnd: number;
   summarySuccessPct: number;
   summarySharpe: number;

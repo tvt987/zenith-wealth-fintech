@@ -99,18 +99,18 @@ export function AdvisorySection({ t, locale, currency, onSelectTier }: AdvisoryS
           ))}
         </div>
 
-        {/* Institutional Custody & VietQR Assurance Strip */}
+        {/* Institutional Custody & MBBank VietQR Assurance Strip */}
         <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)]/80 px-4 py-3.5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2.5 text-xs text-[var(--zw-ink-muted)]">
             <ShieldCheckIcon className="h-4 w-4 shrink-0 text-[#10b981]" />
             <span>
               {locale === 'vi'
-                ? 'Hỗ trợ quyết toán trực tiếp chuẩn NAPAS 247 VietQR qua Techcombank (BIN 970407) · Xuất IPS Blueprint A4 tức thì.'
-                : 'Direct NAPAS 247 VietQR settlement via Techcombank (BIN 970407) · Instant printable A4 Investment Policy Statement.'}
+                ? 'Hỗ trợ quyết toán trực tiếp chuẩn NAPAS 247 VietQR qua MBBank (BIN 970422 · TRUONG VAN TINH) · Xuất Private Wealth Mandate PDF A4 tức thì.'
+                : 'Direct NAPAS 247 VietQR onboarding settlement via MBBank (BIN 970422 · TRUONG VAN TINH) · Instant printable A4 Private Wealth Mandate PDF.'}
             </span>
           </div>
           <span className="shrink-0 font-mono-tabular text-[11px] font-semibold text-[var(--zw-gold)]">
-            TECHCOMBANK · 19077742964012
+            MBBANK · 970422 · 0325456574
           </span>
         </div>
       </div>

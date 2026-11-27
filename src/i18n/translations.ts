@@ -4,6 +4,8 @@ export interface CopyDictionary {
   brandSubtitle: string;
   navFire: string;
   navPortfolio: string;
+  navStress: string;
+  navTaxGoals: string;
   navAdvisory: string;
   navPlans: string;
   printBlueprint: string;
@@ -66,6 +68,9 @@ export interface CopyDictionary {
   frontierMaxSharpe: string;
   frontierMinVol: string;
   frontierCurveLabel: string;
+  frontierOptimizeBtn: string;
+  frontierMinVarBtn: string;
+  frontierOptimalBadge: string;
   metricExpectedReturn: string;
   metricVolatility: string;
   metricSharpe: string;
@@ -87,6 +92,35 @@ export interface CopyDictionary {
   colDrift: string;
   colAction: string;
   colOrderAmount: string;
+  stressTag: string;
+  stressTitle: string;
+  stressDesc: string;
+  stressResilienceLabel: string;
+  stressRunwayLabel: string;
+  stressDrawdownLabel: string;
+  stressRecoveryLabel: string;
+  stressProtectedLabel: string;
+  stressApplyHedgeBtn: string;
+  stressApplyMaxSharpeBtn: string;
+  stressChartTitle: string;
+  stressChartSubtitle: string;
+  stressAttributionTitle: string;
+  taxGoalsTag: string;
+  taxGoalsTitle: string;
+  taxGoalsDesc: string;
+  taxPanelTitle: string;
+  taxPanelSubtitle: string;
+  taxHorizonLabel: string;
+  taxTurnoverLabel: string;
+  taxFundTerLabel: string;
+  taxTransferLabel: string;
+  taxDividendLabel: string;
+  taxAlphaSavedLabel: string;
+  taxTotalDragLabel: string;
+  taxAnnualBpsLabel: string;
+  goalsPanelTitle: string;
+  goalsPanelSubtitle: string;
+  goalsSyncFireBtn: string;
   advisoryTag: string;
   advisoryTitle: string;
   advisoryDesc: string;
@@ -118,19 +152,21 @@ export interface CopyDictionary {
 
 export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
   vi: {
-    brandSubtitle: 'PRIVATE WEALTH TERMINAL',
-    navFire: 'Mô Phỏng FIRE',
-    navPortfolio: 'Tối Ưu Danh Mục',
-    navAdvisory: 'Cố Vấn Private',
-    navPlans: 'Kế Hoạch Đã Lưu',
-    printBlueprint: 'In Blueprint A4',
-    heroEyebrow: 'ĐỊNH CHẾ TÀI CHÍNH CÁ NHÂN · MONTE CARLO ENGINE v4.2',
+    brandSubtitle: 'PRIVATE WEALTH DESK',
+    navFire: 'FIRE',
+    navPortfolio: 'Markowitz',
+    navStress: 'Stress-Test',
+    navTaxGoals: 'Thuế & Mục Tiêu',
+    navAdvisory: 'Cố Vấn',
+    navPlans: 'Hồ Sơ',
+    printBlueprint: 'In Mandate A4',
+    heroEyebrow: 'ZENITH WEALTH v2.0 VIP PRO · PRIVATE BANKING & QUANTITATIVE DESK',
     heroTitle: 'Kiến Tạo Gia Sản Bền Vững Bằng ',
     heroTitleAccent: 'Độ Chính Xác Định Lượng',
     heroLead:
-      'Mô phỏng tức thì 200 kịch bản Monte Carlo điều chỉnh lạm phát, hoạch định cột mốc Tự do Tài chính (FIRE) và tối ưu hóa danh mục đa tài sản Việt Nam & Toàn cầu theo Đường Biên Hiệu Quả Markowitz.',
+      'Nền tảng Private Banking định lượng: 200 kịch bản Monte Carlo FIRE, Studio Đường Biên Hiệu Quả Markowitz 40 danh mục, Kiểm định khủng hoảng lịch sử 4 chế độ & Tối ưu thuế/phí Việt Nam (0.1% chuyển nhượng · 5% cổ tức).',
     ctaLaunchFire: 'Chạy Mô Phỏng FIRE',
-    ctaOptimize: 'Tối Ưu Danh Mục',
+    ctaOptimize: 'Studio Markowitz 40 Điểm',
     kpiP50Real: 'Tài Sản Trung Vị (Thực Tế)',
     kpiFireTarget: 'Mục Tiêu FIRE (Sức Mua Hiện Tại)',
     kpiSuccessProb: 'Xác Suất Đạt FIRE',
@@ -147,7 +183,7 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     syncPortfolioBtn: 'Đồng Bộ Tham Số Danh Mục',
     syncedPortfolioActive: 'Đang Đồng Bộ Danh Mục',
     exportCsvBtn: 'Xuất CSV (UTF-8 BOM)',
-    savePlanBtn: 'Lưu Kế Hoạch',
+    savePlanBtn: 'Lưu Hồ Sơ',
     sliderInitialCapital: 'Vốn Khởi Điểm',
     sliderMonthlyDca: 'Đầu Tư Định Kỳ (DCA / Tháng)',
     sliderHorizon: 'Chân Trời Đầu Tư',
@@ -170,22 +206,26 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     yearPrefix: 'Năm',
     fireAchievedBadge: 'ĐẠT NGƯỠNG FIRE',
     fireAccumulatingBadge: 'GIAI ĐOẠN TÍCH LŨY',
-    portfolioTag: 'QUẢN TRỊ DANH MỤC ĐA TÀI SẢN · VIỆT NAM & TOÀN CẦU',
+    portfolioTag: 'STUDIO ĐƯỜNG BIÊN HIỆU QUẢ MARKOWITZ · 40 DANH MỤC TỐI ƯU',
     portfolioTitle: 'Tối Ưu Hóa Danh Mục & Tái Cân Bằng Tự Động',
     portfolioDesc:
-      'Phân bổ linh hoạt 5 lớp tài sản cốt lõi tự động chuẩn hóa về đúng 100%, đo lường tương quan ma trận hiệp phương sai, hiển thị Đường Biên Hiệu Quả và sinh phiếu lệnh BUY/SELL chuẩn xác.',
+      'Phân bổ linh hoạt 5 lớp tài sản tự động chuẩn hóa về đúng 100%, đối chiếu trực tiếp với 40 danh mục Đường Biên Hiệu Quả Markowitz, điểm Max Sharpe Tangency, Min Variance và phiếu lệnh BUY/SELL cân bằng tuyệt đối.',
     presetsLabel: 'Danh Mục Mẫu Định Chế',
     allocationSlidersTitle: 'Tỷ Trọng Mục Tiêu (Tự Động Chuẩn Hóa 100%)',
     totalAllocationLabel: 'Tổng Tỷ Trọng',
     applyToFireBtn: 'Đưa Tham Số Này Lên Mô Phỏng FIRE',
-    frontierTitle: 'Đường Biên Hiệu Quả Markowitz (Efficient Frontier)',
-    frontierSubtitle: 'Đối chiếu danh mục hiện tại so với 180+ tổ hợp khả thi, điểm Sharpe Tối Đa và Rủi Ro Tối Thiểu.',
+    frontierTitle: 'Interactive Markowitz Efficient Frontier Studio (40 Danh Mục)',
+    frontierSubtitle:
+      'Di chuột hoặc nhấp bất kỳ điểm nào trong 40 danh mục biên hiệu quả để nạp ngay tỷ trọng tối ưu vào thanh trượt.',
     frontierXAxis: 'Độ Biến Động Hàng Năm σ (%)',
     frontierYAxis: 'Lợi Nhuận Kỳ Vọng μ (%)',
-    frontierCurrentPortfolio: 'Danh Mục Của Bạn',
-    frontierMaxSharpe: 'Sharpe Tối Đa (Tangency)',
-    frontierMinVol: 'Biến Động Tối Thiểu',
-    frontierCurveLabel: 'Đường Biên Hiệu Quả',
+    frontierCurrentPortfolio: 'Danh Mục Hiện Tại',
+    frontierMaxSharpe: 'Max Sharpe Tangency',
+    frontierMinVol: 'Min Variance (GMV)',
+    frontierCurveLabel: '40 Danh Mục Biên Markowitz',
+    frontierOptimizeBtn: 'Tối Ưu Max Sharpe',
+    frontierMinVarBtn: 'Min Variance',
+    frontierOptimalBadge: 'ĐANG Ở ĐIỂM MAX SHARPE',
     metricExpectedReturn: 'Lợi Nhuận Kỳ Vọng / Năm',
     metricVolatility: 'Độ Biến Động (σ)',
     metricSharpe: 'Chỉ Số Sharpe',
@@ -208,51 +248,88 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     colDrift: 'Độ Lệch',
     colAction: 'Lệnh Đề Xuất',
     colOrderAmount: 'Giá Trị Giao Dịch',
-    advisoryTag: 'DỊCH VỤ CỐ VẤN GIA SẢN CHUYÊN BIỆT · SAIGON & SINGAPORE DESK',
-    advisoryTitle: 'Ủy Thác Cố Vấn Private Wealth',
+    stressTag: 'BỘ MÁY TÁI HIỆN KHỦNG HOẢNG LỊCH SỬ · 4 CHẾ ĐỘ VĨ MÔ',
+    stressTitle: 'Kiểm Định Sức Chịu Đựng Khủng Hoảng & Đệm Thanh Khoản',
+    stressDesc:
+      'Mô phỏng chính xác mức sụt giảm tối đa (Drawdown), số tháng phục hồi và điểm Sức Bền Đệm Tiền Mặt của danh mục hiện tại qua 4 cuộc khủng hoảng khắc nghiệt nhất lịch sử.',
+    stressResilienceLabel: 'Điểm Sức Bền Đệm Thanh Khoản',
+    stressRunwayLabel: 'Đệm Chi Tiêu Không Bán Tháo',
+    stressDrawdownLabel: 'Sụt Giảm Đỉnh-Đáy (Max DD)',
+    stressRecoveryLabel: 'Thời Gian Phục Hồi Ước Tính',
+    stressProtectedLabel: 'Giảm Thiệt Hại vs 100% Cổ Phiếu',
+    stressApplyHedgeBtn: 'Phòng Thủ +10% Vàng & Tiền Mặt',
+    stressApplyMaxSharpeBtn: 'Áp Dụng Danh Mục Max Sharpe',
+    stressChartTitle: 'Đường Cong Tái Hiện Khủng Hoảng & Phục Hồi 36 Tháng (Chỉ Số = 100)',
+    stressChartSubtitle: 'So sánh Danh mục của bạn, 100% Cổ phiếu (VN30/S&P) và Danh mục Max Sharpe Tangency.',
+    stressAttributionTitle: 'Phân Rã Tác Động Từng Lớp Tài Sản Trong Khủng Hoảng',
+    taxGoalsTag: 'TỐI ƯU THUẾ & PHÍ VIỆT NAM · HOẠCH ĐỊNH ĐA MỤC TIÊU CUỘC ĐỜI',
+    taxGoalsTitle: 'Mô Hình Bào Mòn Thuế/Phí Việt Nam & Thác Vốn Đa Mục Tiêu',
+    taxGoalsDesc:
+      'Đo lường tác động lãi kép của thuế chuyển nhượng chứng khoán 0.1%, thuế cổ tức 5% và phí TER quỹ qua 10–30 năm, đồng thời kiểm chứng khả năng tài trợ đồng thời Hưu trí FIRE, Du học quốc tế và Bất động sản.',
+    taxPanelTitle: 'Tối Ưu Hóa Thuế & Phí Quỹ Việt Nam (10 – 30 Năm)',
+    taxPanelSubtitle:
+      'Theo Thông tư 111/2013/TT-BTC: 0.1% thuế bán chứng khoán + 5% thuế TNCN cổ tức/trái tức + phí quản lý TER.',
+    taxHorizonLabel: 'Chu Kỳ Tính Thuế & Phí',
+    taxTurnoverLabel: 'Tỷ Lệ Xoay Vòng Danh Mục / Năm',
+    taxFundTerLabel: 'Phí Quản Lý Quỹ Hiện Tại (TER)',
+    taxTransferLabel: 'Thuế Chuyển Nhượng (0.1% Bán)',
+    taxDividendLabel: 'Thuế Cổ Tức & Trái Tức (5%)',
+    taxAlphaSavedLabel: 'Giá Trị Tiết Kiệm Với Cấu Trúc Zenith ETF',
+    taxTotalDragLabel: 'Tổng Tổn Thất Bào Mòn (Phí + Lãi Kép Mất)',
+    taxAnnualBpsLabel: 'Bào Mòn Hiệu Dụng / Năm',
+    goalsPanelTitle: 'Hoạch Định Đa Mục Tiêu Gia Sản (Thác Dòng Tiền Thực)',
+    goalsPanelSubtitle:
+      'Kiểm chứng khả năng đáp ứng tuần tự Bất động sản, Du học quốc tế và Hưu trí FIRE trên đường trung vị P50 thực.',
+    goalsSyncFireBtn: 'Đồng Bộ Mục Tiêu Hưu Trí Từ FIRE',
+    advisoryTag: 'ỦY THÁC CỐ VẤN PRIVATE BANKING · SAIGON & SINGAPORE DESK',
+    advisoryTitle: 'Gói Ủy Thác Private Advisory VIP PRO',
     advisoryDesc:
-      'Lựa chọn gói đồng hành định lượng phù hợp quy mô tài sản. Thanh toán đặt lịch tức thì qua chuẩn NAPAS 247 Techcombank VietQR kèm biên nhận điện tử và bản Blueprint A4.',
-    bookMandateBtn: 'Đặt Lịch Tư Vấn & VietQR',
-    plansDrawerTitle: 'Kho Kế Hoạch Gia Sản (LocalStorage)',
-    plansDrawerSubtitle: 'Lưu trữ nhiều kịch bản FIRE và cấu trúc danh mục để đối chiếu nhanh trên thiết bị của bạn.',
-    planNamePlaceholder: 'Đặt tên kế hoạch (VD: Hưu Trí Sớm 2042)...',
-    planSaveAction: 'Lưu Kịch Bản Hiện Tại',
-    planLoadAction: 'Nạp Kịch Bản',
+      'Lựa chọn gói đồng hành định lượng phù hợp quy mô gia sản. Quyết toán đặt lịch trực tiếp qua chuẩn NAPAS 247 MBBank VietQR (BIN 970422) kèm biên nhận điện tử và Private Wealth Mandate PDF A4.',
+    bookMandateBtn: 'Đăng Ký Onboarding & MBBank VietQR',
+    plansDrawerTitle: 'Hồ Sơ Gia Sản Khách Hàng (LocalStorage)',
+    plansDrawerSubtitle:
+      'Lưu trữ vĩnh viễn nhiều hồ sơ khách hàng gồm FIRE, tỷ trọng danh mục, cấu hình thuế và mục tiêu cuộc đời.',
+    planNamePlaceholder: 'Tên hồ sơ khách hàng (VD: Gia Đình Minh Quân 2046)...',
+    planSaveAction: 'Lưu Hồ Sơ Hiện Tại',
+    planLoadAction: 'Nạp Hồ Sơ',
     planDeleteAction: 'Xóa',
-    bookingTitle: 'Đặt Lịch Ủy Thác Private Advisory',
-    bookingSubtitle: 'Hoàn tất thông tin liên hệ để khởi tạo mã tham chiếu và mã Techcombank VietQR thanh toán tức thì.',
+    bookingTitle: 'Đăng Ký Onboarding Private Advisory VIP PRO',
+    bookingSubtitle:
+      'Hoàn tất thông tin khách hàng để khởi tạo mã ủy thác chính thức và mã MBBank VietQR thanh toán tức thì.',
     fieldFullName: 'Họ và Tên Khách Hàng',
-    fieldEmail: 'Email Nhận Báo Cáo IPS',
+    fieldEmail: 'Email Nhận Bản Mandate PDF A4',
     fieldAum: 'Quy Mô Tài Sản Dự Kiến (AUM)',
     fieldDate: 'Ngày Ưu Tiên Phiên Tham Vấn',
-    confirmBookingBtn: 'Khởi Tạo Lịch Hẹn & Mã VietQR',
-    vietQrSectionTitle: 'Thanh Toán Nhanh Techcombank VietQR (NAPAS 247)',
-    vietQrScanHint: 'Quét trực tiếp bằng ứng dụng ngân hàng Techcombank, Vietcombank, MB hoặc MoMo.',
+    confirmBookingBtn: 'Khởi Tạo Mã Ủy Thác & MBBank VietQR',
+    vietQrSectionTitle: 'Thanh Toán Nhanh MBBank VietQR (NAPAS 247)',
+    vietQrScanHint: 'Quét trực tiếp bằng ứng dụng MBBank, Vietcombank, Techcombank hoặc MoMo.',
     copyAccountBtn: 'Sao Chép STK',
     copyMemoBtn: 'Sao Chép Nội Dung',
     copiedLabel: 'Đã sao chép',
-    bookingConfirmedTitle: 'Đã Khởi Tạo Mã Ủy Thác Thành Công',
+    bookingConfirmedTitle: 'Đã Khởi Tạo Mã Ủy Thác VIP PRO Thành Công',
     closeBtn: 'Đóng',
     footerTagline:
-      'Nền tảng mô phỏng gia sản định lượng & quản trị danh mục đa tài sản chuẩn Private Banking bởi Trương Văn Tình · TVT Studio.',
+      'Nền tảng Private Banking & Quản trị Gia sản Định lượng v2.0 VIP PRO bởi Trương Văn Tình · TVT Studio.',
     footerDisclaimer:
-      'Lưu ý: Các chỉ số mô phỏng Monte Carlo và Đường Biên Hiệu Quả phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
-    footerRights: 'Zenith Wealth Terminal · TVT Studio 2026',
+      'Lưu ý: Các mô hình Monte Carlo, Đường Biên Markowitz, Stress-Test khủng hoảng và ước tính thuế Việt Nam phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
+    footerRights: 'Zenith Wealth v2.0 VIP PRO · TVT Studio 2026',
   },
   en: {
-    brandSubtitle: 'PRIVATE WEALTH TERMINAL',
-    navFire: 'Monte Carlo FIRE',
-    navPortfolio: 'Portfolio Optimizer',
-    navAdvisory: 'Private Advisory',
-    navPlans: 'Saved Plans',
-    printBlueprint: 'Print A4 Blueprint',
-    heroEyebrow: 'QUANTITATIVE PRIVATE BANKING · MONTE CARLO ENGINE v4.2',
+    brandSubtitle: 'PRIVATE WEALTH DESK',
+    navFire: 'FIRE',
+    navPortfolio: 'Markowitz',
+    navStress: 'Stress-Test',
+    navTaxGoals: 'Tax & Goals',
+    navAdvisory: 'Advisory',
+    navPlans: 'Profiles',
+    printBlueprint: 'Print Mandate A4',
+    heroEyebrow: 'ZENITH WEALTH v2.0 VIP PRO · PRIVATE BANKING & QUANTITATIVE DESK',
     heroTitle: 'Architect Generational Wealth With ',
     heroTitleAccent: 'Institutional Precision',
     heroLead:
-      'Simulate 200 seeded inflation-adjusted Monte Carlo trajectories in under 5ms, pinpoint your exact Financial Independence year, and rebalance multi-asset Vietnam & Global portfolios along the Markowitz Efficient Frontier.',
+      'Flagship Private Banking quantitative terminal: 200-path inflation-adjusted Monte Carlo FIRE engine, 40-portfolio Markowitz Efficient Frontier Studio, 4-regime Historical Crisis Stress-Test Replay & Vietnam Tax/Fee Drag Optimizer.',
     ctaLaunchFire: 'Launch FIRE Simulator',
-    ctaOptimize: 'Optimize Portfolio',
+    ctaOptimize: '40-Point Markowitz Studio',
     kpiP50Real: 'Projected Median (Real)',
     kpiFireTarget: 'FIRE Target (Real Terms)',
     kpiSuccessProb: 'FIRE Success Probability',
@@ -269,7 +346,7 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     syncPortfolioBtn: 'Sync Portfolio Risk/Return',
     syncedPortfolioActive: 'Synced With Portfolio',
     exportCsvBtn: 'Export CSV (UTF-8 BOM)',
-    savePlanBtn: 'Save Plan',
+    savePlanBtn: 'Save Profile',
     sliderInitialCapital: 'Initial Capital',
     sliderMonthlyDca: 'Monthly DCA Contribution',
     sliderHorizon: 'Investment Horizon',
@@ -292,22 +369,26 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     yearPrefix: 'Year',
     fireAchievedBadge: 'FIRE ACHIEVED',
     fireAccumulatingBadge: 'ACCUMULATION PHASE',
-    portfolioTag: 'VIETNAM & GLOBAL MULTI-ASSET ALLOCATION ENGINE',
+    portfolioTag: 'INTERACTIVE MARKOWITZ EFFICIENT FRONTIER STUDIO · 40 OPTIMAL PORTFOLIOS',
     portfolioTitle: 'Portfolio Optimizer & Auto-Rebalancer',
     portfolioDesc:
-      'Balance 5 institutional asset classes auto-normalized to 100%, evaluate full covariance Sharpe efficiency on the Efficient Frontier, and generate zero-sum BUY/SELL rebalance tickets.',
+      'Balance 5 institutional asset classes auto-normalized to 100%, inspect 40 Markowitz Efficient Frontier portfolios with 1-click Max Sharpe optimization, and generate cash-neutral BUY/SELL rebalance tickets.',
     presetsLabel: 'Institutional Model Presets',
     allocationSlidersTitle: 'Target Weights (Auto-Normalized to 100%)',
     totalAllocationLabel: 'Total Weight',
     applyToFireBtn: 'Sync Return & σ to FIRE Simulator',
-    frontierTitle: 'Markowitz Efficient Frontier',
-    frontierSubtitle: 'Compare your live allocation against 180+ feasible combinations, Tangency Max-Sharpe, and Minimum Volatility portfolios.',
+    frontierTitle: 'Interactive Markowitz Efficient Frontier Studio (40 Portfolios)',
+    frontierSubtitle:
+      'Hover or click any of the 40 Markowitz frontier nodes to inspect weights or immediately adopt optimal allocations.',
     frontierXAxis: 'Annual Volatility σ (%)',
     frontierYAxis: 'Expected Annual Return μ (%)',
-    frontierCurrentPortfolio: 'Your Portfolio',
-    frontierMaxSharpe: 'Max Sharpe (Tangency)',
-    frontierMinVol: 'Min Volatility',
-    frontierCurveLabel: 'Efficient Frontier',
+    frontierCurrentPortfolio: 'Your Current Portfolio',
+    frontierMaxSharpe: 'Max Sharpe Tangency',
+    frontierMinVol: 'Min Variance (GMV)',
+    frontierCurveLabel: '40 Markowitz Frontier Portfolios',
+    frontierOptimizeBtn: 'Optimize to Max Sharpe',
+    frontierMinVarBtn: 'Min Variance',
+    frontierOptimalBadge: 'AT MAX SHARPE OPTIMUM',
     metricExpectedReturn: 'Expected Annual Return',
     metricVolatility: 'Annual Volatility (σ)',
     metricSharpe: 'Sharpe Ratio',
@@ -330,35 +411,70 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     colDrift: 'Drift',
     colAction: 'Trade Side',
     colOrderAmount: 'Exact Order Size',
-    advisoryTag: 'PRIVATE WEALTH ADVISORY · SAIGON & SINGAPORE DESK',
-    advisoryTitle: 'Bespoke Private Advisory Mandates',
+    stressTag: 'HISTORICAL CRISIS STRESS-TEST REPLAY ENGINE · 4 MACRO REGIMES',
+    stressTitle: 'Historical Crisis Stress-Test & Cash Buffer Resilience',
+    stressDesc:
+      'Replay exact portfolio peak-to-trough drawdowns, recovery months, and defensive liquidity runway across 4 severe historical market regimes.',
+    stressResilienceLabel: 'Cash Buffer Resilience Score',
+    stressRunwayLabel: 'Forced-Sell Liquidity Runway',
+    stressDrawdownLabel: 'Peak-to-Trough Drawdown',
+    stressRecoveryLabel: 'Est. Recovery Duration',
+    stressProtectedLabel: 'Cushion vs 100% Equities',
+    stressApplyHedgeBtn: 'Hedge +10% Gold & Cash',
+    stressApplyMaxSharpeBtn: 'Apply Max Sharpe Mix',
+    stressChartTitle: '36-Month Crisis Drawdown & Recovery Replay (Indexed = 100)',
+    stressChartSubtitle: 'Comparing Your Portfolio, 100% Equity Benchmark (VN30/S&P), and Max Sharpe Tangency.',
+    stressAttributionTitle: 'Per-Asset Crisis Shock Contribution Breakdown',
+    taxGoalsTag: 'VIETNAM TAX & FEE DRAG OPTIMIZER · MULTI-MILESTONE LIFE GOALS',
+    taxGoalsTitle: 'Vietnam Tax/Fee Compounding Drag & Life Goals Waterfall',
+    taxGoalsDesc:
+      'Quantify 10–30 year compounding leakage from Vietnam 0.1% securities transfer tax, 5% dividend withholding PIT, and fund TER, alongside multi-milestone funding for Retirement, Overseas Tuition, and Real Estate.',
+    taxPanelTitle: 'Vietnam Tax & Fund Fee Drag Optimizer (10 – 30 Years)',
+    taxPanelSubtitle:
+      'Statutory Circular 111/2013/TT-BTC: 0.1% sell transfer tax + 5% dividend/coupon PIT + annual fund TER.',
+    taxHorizonLabel: 'Compounding Horizon',
+    taxTurnoverLabel: 'Annual Sell Turnover',
+    taxFundTerLabel: 'Current Fund TER',
+    taxTransferLabel: 'Securities Transfer Tax (0.1%)',
+    taxDividendLabel: 'Dividend Withholding Tax (5%)',
+    taxAlphaSavedLabel: 'Wealth Preserved via Zenith ETF Structure',
+    taxTotalDragLabel: 'Total Wealth Drag (Direct + Lost Growth)',
+    taxAnnualBpsLabel: 'Effective Annual Drag',
+    goalsPanelTitle: 'Multi-Milestone Life Goals (Real Waterfall Engine)',
+    goalsPanelSubtitle:
+      'Sequential funding verification for Real Estate, Overseas Tuition, and Early Retirement against P50 real wealth.',
+    goalsSyncFireBtn: 'Sync Retirement From FIRE',
+    advisoryTag: 'PRIVATE BANKING ADVISORY · SAIGON & SINGAPORE DESK',
+    advisoryTitle: 'VIP PRO Private Advisory Mandates',
     advisoryDesc:
-      'Engage our quantitative wealth desk for an institutional portfolio audit, quarterly rebalancing oversight, or family office treasury architecture with instant Techcombank VietQR settlement.',
-    bookMandateBtn: 'Book Advisory & VietQR',
-    plansDrawerTitle: 'Saved Wealth Blueprints (LocalStorage)',
-    plansDrawerSubtitle: 'Snapshot multiple FIRE horizons and portfolio models directly in your browser vault.',
-    planNamePlaceholder: 'Blueprint name (e.g., Saigon FIRE 2042)...',
-    planSaveAction: 'Save Current Blueprint',
-    planLoadAction: 'Load Plan',
+      'Engage our quantitative wealth desk for institutional optimization, historical crisis structuring, and multi-goal tax planning with instant MBBank VietQR (BIN 970422) onboarding.',
+    bookMandateBtn: 'Onboard via MBBank VietQR',
+    plansDrawerTitle: 'Client Wealth Profiles (LocalStorage)',
+    plansDrawerSubtitle:
+      'Persist complete private client profiles including FIRE inputs, asset weights, Vietnam tax settings, and multi-milestone goals.',
+    planNamePlaceholder: 'Client profile name (e.g., Nguyen Family 2046)...',
+    planSaveAction: 'Save Current Profile',
+    planLoadAction: 'Load Profile',
     planDeleteAction: 'Delete',
-    bookingTitle: 'Private Advisory Mandate Booking',
-    bookingSubtitle: 'Complete your client profile to issue a formal mandate reference and instant Techcombank VietQR settlement code.',
+    bookingTitle: 'VIP PRO Private Advisory Onboarding',
+    bookingSubtitle:
+      'Complete your client mandate profile to issue an official reference code and live MBBank VietQR settlement code.',
     fieldFullName: 'Client Full Name',
-    fieldEmail: 'Email for IPS Delivery',
+    fieldEmail: 'Email for A4 Private Mandate PDF',
     fieldAum: 'Estimated Investable AUM',
     fieldDate: 'Preferred Desk Session Date',
-    confirmBookingBtn: 'Generate Mandate & VietQR',
-    vietQrSectionTitle: 'Instant Techcombank VietQR (NAPAS 247)',
-    vietQrScanHint: 'Scan directly via Techcombank, Vietcombank, MB Bank, or MoMo mobile apps.',
+    confirmBookingBtn: 'Generate Mandate & MBBank VietQR',
+    vietQrSectionTitle: 'Live MBBank VietQR Settlement (NAPAS 247)',
+    vietQrScanHint: 'Scan directly via MBBank, Vietcombank, Techcombank, or MoMo mobile apps.',
     copyAccountBtn: 'Copy Account',
     copyMemoBtn: 'Copy Memo',
     copiedLabel: 'Copied',
-    bookingConfirmedTitle: 'Advisory Mandate Reserved',
+    bookingConfirmedTitle: 'VIP PRO Advisory Mandate Reserved',
     closeBtn: 'Close',
     footerTagline:
-      'Institutional-grade quantitative wealth simulation & multi-asset portfolio terminal engineered by Truong Van Tinh · TVT Studio.',
+      'Flagship v2.0 VIP PRO Private Banking & Quantitative Wealth Platform engineered by Truong Van Tinh · TVT Studio.',
     footerDisclaimer:
-      'Notice: Monte Carlo paths and Efficient Frontier analytics are quantitative planning models and do not constitute guaranteed future investment returns.',
-    footerRights: 'Zenith Wealth Terminal · TVT Studio 2026',
+      'Notice: Monte Carlo paths, Markowitz Frontier analytics, historical crisis replays, and Vietnam tax projections are quantitative planning models and do not constitute guaranteed future returns.',
+    footerRights: 'Zenith Wealth v2.0 VIP PRO · TVT Studio 2026',
   },
 };

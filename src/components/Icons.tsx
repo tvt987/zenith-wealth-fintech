@@ -150,3 +150,39 @@ export function QrCodeIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function ActivityIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" {...props}>
+      <path d="M2.5 10.5h3l2-5.5 3.5 10 2.2-4.5h4.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ScaleIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M10 3v14M6 17h8M4 6.5h12" strokeLinecap="round" />
+      <path d="M4 6.5 2.5 11.5h3L4 6.5Zm12 0-1.5 5h3L16 6.5Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function TargetIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <circle cx="10" cy="10" r="7" />
+      <circle cx="10" cy="10" r="3.6" />
+      <circle cx="10" cy="10" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function SparklesIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M10 2.5 11.7 7.3 16.5 9 11.7 10.7 10 15.5 8.3 10.7 3.5 9 8.3 7.3 10 2.5Z" strokeLinejoin="round" />
+      <path d="M15.5 13.5 16.3 15.2 18 16l-1.7.8-.8 1.7-.8-1.7L13 16l1.7-.8.8-1.7Z" strokeLinejoin="round" />
+    </svg>
+  );
+}

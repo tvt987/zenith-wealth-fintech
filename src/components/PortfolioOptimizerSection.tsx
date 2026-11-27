@@ -3,6 +3,7 @@ import type {
   AssetClassId,
   Currency,
   EfficientFrontierData,
+  FrontierEfficiencyGap,
   HoldingsMap,
   Locale,
   PortfolioMetrics,
@@ -29,9 +30,10 @@ interface PortfolioOptimizerSectionProps {
   currentHoldings: HoldingsMap;
   metrics: PortfolioMetrics;
   frontier: EfficientFrontierData;
+  efficiencyGap: FrontierEfficiencyGap;
   rebalanceSummary: RebalanceSummary;
   onWeightSlide: (assetId: AssetClassId, nextWeight: number) => void;
-  onSelectPreset: (weights: WeightMap) => void;
+  onSelectPreset: (weights: WeightMap, label?: string) => void;
   onHoldingChange: (assetId: AssetClassId, amountVnd: number) => void;
   onExecuteRebalance: () => void;
   onResetDrift: () => void;
@@ -47,6 +49,7 @@ export function PortfolioOptimizerSection({
   currentHoldings,
   metrics,
   frontier,
+  efficiencyGap,
   rebalanceSummary,
   onWeightSlide,
   onSelectPreset,
@@ -285,6 +288,8 @@ export function PortfolioOptimizerSection({
               <EfficientFrontierChart
                 frontier={frontier}
                 currentMetrics={metrics}
+                currentWeights={targetWeights}
+                efficiencyGap={efficiencyGap}
                 locale={locale}
                 t={t}
                 onAdoptWeights={onSelectPreset}

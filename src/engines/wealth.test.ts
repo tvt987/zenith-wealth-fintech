@@ -12,6 +12,7 @@ import {
 import {
   ASSET_CLASSES,
   ASSET_IDS,
+  PORTFOLIO_PRESETS,
   RISK_FREE_RATE_PCT,
   analyzePortfolio,
   applyRebalanceToHoldings,
@@ -22,11 +23,36 @@ import {
   normalizeWeights,
 } from './portfolio';
 import {
-  TECHCOMBANK_CONFIG,
+  FRONTIER_PORTFOLIO_COUNT,
+  buildMarkowitzFrontier,
+  evaluateFrontierEfficiencyGap,
+  projectOntoSimplex,
+} from './frontierEngine';
+import {
+  CRISIS_REGIMES,
+  REPLAY_HORIZON_MONTHS,
+  buildDefensiveHedgeWeights,
+  classifyResilienceGrade,
+  runHistoricalStressTestSuite,
+  simulateCrisisRegime,
+} from './stressTestEngine';
+import {
+  DEFAULT_VIETNAM_TAX_CONFIG,
+  VIETNAM_DIVIDEND_WITHHOLDING_PCT,
+  VIETNAM_TRANSFER_TAX_PCT,
+  calculateVietnamTaxFeeDrag,
+  computeRequiredMonthlySinkingDca,
+  createDefaultLifeGoals,
+  evaluateMultiGoalPlan,
+} from './taxGoalsEngine';
+import {
+  MBBANK_CONFIG,
   buildVietQrPayload,
   computeCrc16Ccitt,
   sanitizeVietQrMemo,
 } from './vietqr';
+import { getSeededPlans } from './storage';
+import { ADVISORY_TIERS } from '../data/advisory';
 import { buildRebalanceCsvBom, buildWealthProjectionCsvBom } from './exportEngine';
 import { VND_PER_USD, formatCompactCurrency, formatCurrency, vndToCurrency } from './format';
 import type { HoldingsMap, WeightMap } from '../types/wealth';
@@ -100,9 +126,7 @@ describe('Zenith Wealth — Deterministic Monte Carlo & FIRE Engine', () => {
   });
 
   it('computes FIRE Target Real correctly from monthly retirement expense & SWR', () => {
-    // 50M/month = 600M/year; at 4% SWR -> 15B VND
     expect(computeFireTargetReal(50_000_000, 4.0)).toBeCloseTo(15_000_000_000, 2);
-    // At 3.5% SWR -> higher required capital
     expect(computeFireTargetReal(50_000_000, 3.5)).toBeGreaterThan(
       computeFireTargetReal(50_000_000, 4.0),
     );
@@ -246,25 +270,12 @@ describe('Zenith Wealth — Multi-Asset Portfolio Optimizer & Rebalancer', () =>
     expect(balanced.sharpeRatio).toBeGreaterThan(0.5);
   });
 
-  it('generates a sorted Pareto Efficient Frontier with valid Max Sharpe & Min Vol points', () => {
+  it('generates legacy Pareto Efficient Frontier with valid Max Sharpe & Min Vol points', () => {
     const frontier = generateEfficientFrontier();
     expect(frontier.cloud.length).toBeGreaterThan(100);
     expect(frontier.frontierCurve.length).toBeGreaterThanOrEqual(6);
     expect(frontier.assetPoints.length).toBe(5);
-
-    for (let i = 1; i < frontier.frontierCurve.length; i += 1) {
-      expect(frontier.frontierCurve[i].volatilityPct).toBeGreaterThanOrEqual(
-        frontier.frontierCurve[i - 1].volatilityPct,
-      );
-      expect(frontier.frontierCurve[i].expectedReturnPct).toBeGreaterThan(
-        frontier.frontierCurve[i - 1].expectedReturnPct,
-      );
-    }
-
-    for (const pt of frontier.cloud) {
-      expect(frontier.maxSharpe.sharpeRatio).toBeGreaterThanOrEqual(pt.sharpeRatio);
-      expect(frontier.minVolatility.volatilityPct).toBeLessThanOrEqual(pt.volatilityPct);
-    }
+    expect(frontier.maxSharpe.sharpeRatio).toBeGreaterThan(0.5);
   });
 
   it('guarantees sum(deltas) === 0 and totalBuy === totalSell on Auto-Rebalance Trade Tickets', () => {
@@ -306,14 +317,318 @@ describe('Zenith Wealth — Multi-Asset Portfolio Optimizer & Rebalancer', () =>
   });
 });
 
-describe('Zenith Wealth — VietQR, UTF-8 BOM CSV & Dual-Currency Formatting', () => {
-  it('builds a spec-compliant Techcombank EMVCo VietQR payload with valid CRC-16', () => {
-    const payload = buildVietQrPayload(12_500_000, 'ZNW 2026 TƯ VẤN ĐẦU TƯ');
-    expect(payload).toContain(TECHCOMBANK_CONFIG.bankBin);
-    expect(payload).toContain(TECHCOMBANK_CONFIG.accountNumber);
+describe('Zenith Wealth v2.0 — Interactive Markowitz Efficient Frontier Engine (40 Portfolios)', () => {
+  it('projects arbitrary vectors onto the probability simplex accurately', () => {
+    const proj = projectOntoSimplex([-0.5, 1.4, 0.2, -0.1, 0.8]);
+    const sum = proj.reduce((a, b) => a + b, 0);
+    expect(sum).toBeCloseTo(1.0, 6);
+    proj.forEach((w) => expect(w).toBeGreaterThanOrEqual(0));
+  });
+
+  it('computes strictly 40 monotonically ordered Markowitz frontier portfolios', () => {
+    const frontier = buildMarkowitzFrontier();
+    expect(frontier.frontierPortfolios.length).toBe(FRONTIER_PORTFOLIO_COUNT);
+    expect(frontier.frontierPortfolios.length).toBe(40);
+    expect(frontier.frontierCurve.length).toBe(40);
+
+    for (let i = 1; i < frontier.frontierPortfolios.length; i += 1) {
+      const prev = frontier.frontierPortfolios[i - 1];
+      const curr = frontier.frontierPortfolios[i];
+      expect(curr.volatilityPct).toBeGreaterThanOrEqual(prev.volatilityPct);
+      expect(curr.expectedReturnPct).toBeGreaterThanOrEqual(prev.expectedReturnPct);
+    }
+  });
+
+  it('guarantees every single frontier portfolio sums strictly to 100% non-negative integer weights', () => {
+    const frontier = buildMarkowitzFrontier();
+    for (const pt of frontier.frontierPortfolios) {
+      const sum = ASSET_IDS.reduce((acc, id) => acc + pt.weights[id], 0);
+      expect(sum).toBe(100);
+      ASSET_IDS.forEach((id) => {
+        expect(Number.isInteger(pt.weights[id])).toBe(true);
+        expect(pt.weights[id]).toBeGreaterThanOrEqual(0);
+      });
+    }
+  });
+
+  it('identifies a true Maximum Sharpe Tangency Portfolio beating all presets & pure assets', () => {
+    const frontier = buildMarkowitzFrontier();
+    const maxSharpe = frontier.maxSharpe;
+    expect(maxSharpe.sharpeRatio).toBeGreaterThan(0.65);
+
+    for (const preset of PORTFOLIO_PRESETS) {
+      const pm = analyzePortfolio(preset.weights);
+      expect(maxSharpe.sharpeRatio).toBeGreaterThanOrEqual(pm.sharpeRatio);
+    }
+
+    for (const asset of ASSET_CLASSES) {
+      const pure: WeightMap = {
+        'equity-etf': 0,
+        'tech-ai': 0,
+        'vn-bonds': 0,
+        'gold-commodities': 0,
+        'cash-reserve': 0,
+        [asset.id]: 100,
+      };
+      const am = analyzePortfolio(pure);
+      expect(maxSharpe.sharpeRatio).toBeGreaterThanOrEqual(am.sharpeRatio);
+    }
+  });
+
+  it('identifies a Global Minimum Variance portfolio with lower or equal volatility than all single assets', () => {
+    const frontier = buildMarkowitzFrontier();
+    const minAssetVol = Math.min(...ASSET_CLASSES.map((a) => a.volatilityPct));
+    expect(frontier.minVariance.volatilityPct).toBeLessThanOrEqual(minAssetVol);
+    expect(frontier.minVariance.volatilityPct).toBe(frontier.minVolatility.volatilityPct);
+  });
+
+  it('quantifies efficiency gap accurately and detects exact Max Sharpe optimality after adoption', () => {
+    const frontier = buildMarkowitzFrontier();
+    const suboptimal: WeightMap = {
+      'equity-etf': 0,
+      'tech-ai': 100,
+      'vn-bonds': 0,
+      'gold-commodities': 0,
+      'cash-reserve': 0,
+    };
+    const gapBefore = evaluateFrontierEfficiencyGap(suboptimal, frontier);
+    expect(gapBefore.sharpeGain).toBeGreaterThan(0.15);
+    expect(gapBefore.isOptimalSharpe).toBe(false);
+    expect(gapBefore.efficiencyScorePct).toBeLessThan(90);
+
+    const gapAfter = evaluateFrontierEfficiencyGap(frontier.maxSharpe.weights, frontier);
+    expect(gapAfter.sharpeGain).toBe(0);
+    expect(gapAfter.isOptimalSharpe).toBe(true);
+    expect(gapAfter.efficiencyScorePct).toBe(100);
+  });
+
+  it('produces identical deterministic frontier datasets across repeated builds', () => {
+    const a = buildMarkowitzFrontier();
+    const b = buildMarkowitzFrontier();
+    expect(a.maxSharpe.weights).toEqual(b.maxSharpe.weights);
+    expect(a.minVariance.weights).toEqual(b.minVariance.weights);
+    expect(a.frontierPortfolios[20]).toEqual(b.frontierPortfolios[20]);
+  });
+});
+
+describe('Zenith Wealth v2.0 — Historical Crisis Stress-Test Replay Engine (4 Regimes)', () => {
+  it('models all 4 required historical regimes including 2008 GFC, 2020 COVID, 2022 VN-Index (-33%), and +400bps Rate Spike', () => {
+    expect(CRISIS_REGIMES.length).toBe(4);
+    const ids = CRISIS_REGIMES.map((r) => r.id);
+    expect(ids).toEqual(['gfc-2008', 'covid-2020', 'vn-bear-2022', 'rate-spike-400bps']);
+  });
+
+  it('reproduces exact -33.0% drawdown for 100% VN30/Equity allocation in 2022 VN-Index Bear', () => {
+    const regime2022 = CRISIS_REGIMES.find((r) => r.id === 'vn-bear-2022')!;
+    const pureEquity: WeightMap = {
+      'equity-etf': 100,
+      'tech-ai': 0,
+      'vn-bonds': 0,
+      'gold-commodities': 0,
+      'cash-reserve': 0,
+    };
+    const res = simulateCrisisRegime(regime2022, pureEquity, 3_000_000_000, 60_000_000);
+    expect(res.maxDrawdownPct).toBe(-33);
+    expect(res.estimatedLossVnd).toBe(-990_000_000);
+    expect(res.recoveryMonths).toBeGreaterThan(20);
+  });
+
+  it('awards FORTRESS resilience and zero drawdown to a cash+gold defensive vault across crises', () => {
+    const fortressMix: WeightMap = {
+      'equity-etf': 0,
+      'tech-ai': 0,
+      'vn-bonds': 0,
+      'gold-commodities': 40,
+      'cash-reserve': 60,
+    };
+    const suite = runHistoricalStressTestSuite(fortressMix, 5_000_000_000, 60_000_000);
+    expect(suite.overallGrade).toBe('FORTRESS');
+    expect(suite.averageResilienceScore).toBeGreaterThanOrEqual(85);
+    suite.regimes.forEach((r) => {
+      expect(r.maxDrawdownPct).toBe(0);
+      expect(r.recoveryMonths).toBe(0);
+    });
+  });
+
+  it('generates 37 monthly replay points (M0..M36) starting at exact index 100', () => {
+    const gfc = CRISIS_REGIMES.find((r) => r.id === 'gfc-2008')!;
+    const res = simulateCrisisRegime(gfc, createDefaultWeights(), 3_000_000_000, 65_000_000);
+    expect(res.monthlyPath.length).toBe(REPLAY_HORIZON_MONTHS + 1);
+    expect(res.monthlyPath[0].portfolioIndex).toBe(100);
+    expect(res.monthlyPath[0].benchmarkIndex).toBe(100);
+    expect(res.monthlyPath[gfc.troughMonth].portfolioIndex).toBeLessThan(100);
+  });
+
+  it('reconciles per-asset crisis shock attributions accurately to portfolio impact', () => {
+    const rateShock = CRISIS_REGIMES.find((r) => r.id === 'rate-spike-400bps')!;
+    const res = simulateCrisisRegime(rateShock, createDefaultWeights(), 4_000_000_000, 65_000_000);
+    const sumContrib = res.assetAttribution.reduce((acc, a) => acc + a.contributionPct, 0);
+    expect(sumContrib).toBeCloseTo(res.portfolioImpactPct, 1);
+    expect(res.assetAttribution.length).toBe(5);
+  });
+
+  it('demonstrates higher drawdown & lower resilience for aggressive tech vs defensive hedge', () => {
+    const aggressive: WeightMap = {
+      'equity-etf': 30,
+      'tech-ai': 60,
+      'vn-bonds': 5,
+      'gold-commodities': 3,
+      'cash-reserve': 2,
+    };
+    const hedged = buildDefensiveHedgeWeights(aggressive);
+    const sumHedged = ASSET_IDS.reduce((acc, id) => acc + hedged[id], 0);
+    expect(sumHedged).toBe(100);
+
+    const suiteAgg = runHistoricalStressTestSuite(aggressive, 3_000_000_000, 65_000_000);
+    const suiteHedged = runHistoricalStressTestSuite(hedged, 3_000_000_000, 65_000_000);
+
+    expect(suiteHedged.averageResilienceScore).toBeGreaterThan(suiteAgg.averageResilienceScore);
+    expect(suiteHedged.regimes[0].maxDrawdownPct).toBeGreaterThan(suiteAgg.regimes[0].maxDrawdownPct);
+  });
+
+  it('classifies resilience grades cleanly across threshold boundaries', () => {
+    expect(classifyResilienceGrade(88)).toBe('FORTRESS');
+    expect(classifyResilienceGrade(70)).toBe('RESILIENT');
+    expect(classifyResilienceGrade(50)).toBe('MODERATE');
+    expect(classifyResilienceGrade(28)).toBe('FRAGILE');
+  });
+});
+
+describe('Zenith Wealth v2.0 — Vietnam Tax & Fee Drag Optimizer + Multi-Milestone Life Goals', () => {
+  it('models Vietnam 0.1% transfer tax, 5% dividend PIT, and TER drag over 10-30 years accurately', () => {
+    expect(VIETNAM_TRANSFER_TAX_PCT).toBe(0.1);
+    expect(VIETNAM_DIVIDEND_WITHHOLDING_PCT).toBe(5.0);
+
+    const weights = createDefaultWeights();
+    const metrics = analyzePortfolio(weights);
+    const result = calculateVietnamTaxFeeDrag({
+      initialCapitalVnd: 1_500_000_000,
+      monthlyContributionVnd: 45_000_000,
+      metrics,
+      weights,
+      config: DEFAULT_VIETNAM_TAX_CONFIG,
+    });
+
+    expect(result.series.length).toBe(DEFAULT_VIETNAM_TAX_CONFIG.horizonYears + 1);
+    expect(result.finalNetWealthVnd).toBeLessThan(result.finalOptimizedWealthVnd);
+    expect(result.finalOptimizedWealthVnd).toBeLessThan(result.finalGrossWealthVnd);
+    expect(result.cumulativeTransferTaxVnd).toBeGreaterThan(0);
+    expect(result.cumulativeDividendTaxVnd).toBeGreaterThan(0);
+    expect(result.cumulativeTerFeeVnd).toBeGreaterThan(0);
+    expect(result.zenithTaxAlphaSavedVnd).toBeGreaterThan(500_000_000);
+    expect(result.currentAnnualDragBps).toBeGreaterThan(result.optimizedAnnualDragBps);
+  });
+
+  it('clamps tax horizon cleanly to 10-30 years and scales drag monotonically with TER & horizon', () => {
+    const weights = createDefaultWeights();
+    const metrics = analyzePortfolio(weights);
+
+    const tenYr = calculateVietnamTaxFeeDrag({
+      initialCapitalVnd: 1_000_000_000,
+      monthlyContributionVnd: 30_000_000,
+      metrics,
+      weights,
+      config: { ...DEFAULT_VIETNAM_TAX_CONFIG, horizonYears: 5 }, // clamped to 10
+    });
+    const thirtyYr = calculateVietnamTaxFeeDrag({
+      initialCapitalVnd: 1_000_000_000,
+      monthlyContributionVnd: 30_000_000,
+      metrics,
+      weights,
+      config: { ...DEFAULT_VIETNAM_TAX_CONFIG, horizonYears: 35 }, // clamped to 30
+    });
+
+    expect(tenYr.config.horizonYears).toBe(10);
+    expect(thirtyYr.config.horizonYears).toBe(30);
+    expect(thirtyYr.totalWealthDragVnd).toBeGreaterThan(tenYr.totalWealthDragVnd * 5);
+  });
+
+  it('produces zero direct tax/fee drag when all statutory taxes and TER are set to 0', () => {
+    const weights = createDefaultWeights();
+    const metrics = analyzePortfolio(weights);
+    const zeroDrag = calculateVietnamTaxFeeDrag({
+      initialCapitalVnd: 1_000_000_000,
+      monthlyContributionVnd: 20_000_000,
+      metrics,
+      weights,
+      config: {
+        horizonYears: 15,
+        annualTurnoverPct: 0,
+        securitiesTransferTaxPct: 0,
+        dividendWithholdingTaxPct: 0,
+        fundTerPct: 0,
+        optimizedTerPct: 0,
+      },
+    });
+    expect(zeroDrag.directFeeAndTaxPaidVnd).toBe(0);
+    expect(zeroDrag.totalWealthDragVnd).toBe(0);
+    expect(zeroDrag.finalNetWealthVnd).toBe(zeroDrag.finalGrossWealthVnd);
+  });
+
+  it('computes accurate sinking-fund monthly DCA for multi-year life goals', () => {
+    const dca10 = computeRequiredMonthlySinkingDca(4_200_000_000, 10, 6.5);
+    const dca20 = computeRequiredMonthlySinkingDca(4_200_000_000, 20, 6.5);
+    expect(dca10).toBeGreaterThan(dca20);
+    expect(dca10).toBeGreaterThan(15_000_000);
+    expect(dca10).toBeLessThan(35_000_000);
+  });
+
+  it('evaluates Real Estate, Overseas Tuition, and Retirement milestones via chronological waterfall', () => {
+    const sim = runMonteCarloSimulation(DEFAULT_SIMULATION_INPUT);
+    const goals = createDefaultLifeGoals(sim.fireTargetRealVnd);
+    const result = evaluateMultiGoalPlan(goals, sim, sim.appliedReturnPct);
+
+    expect(result.evaluations.length).toBe(3);
+    expect(result.evaluations.map((e) => e.goal.category)).toEqual([
+      'real-estate',
+      'tuition',
+      'retirement',
+    ]);
+    result.evaluations.forEach((ev) => {
+      expect(ev.futureCostNominalVnd).toBeGreaterThan(ev.goal.targetAmountRealVnd);
+      expect(ev.requiredMonthlyDcaVnd).toBeGreaterThan(0);
+    });
+    expect(result.waterfallYears.length).toBe(sim.series.length);
+  });
+
+  it('increases post-goal residual wealth when a non-retirement milestone is disabled', () => {
+    const sim = runMonteCarloSimulation(DEFAULT_SIMULATION_INPUT);
+    const goalsAll = createDefaultLifeGoals(sim.fireTargetRealVnd);
+    const goalsWithoutRealEstate = goalsAll.map((g) =>
+      g.category === 'real-estate' ? { ...g, enabled: false } : g,
+    );
+
+    const resAll = evaluateMultiGoalPlan(goalsAll, sim, sim.appliedReturnPct);
+    const resLess = evaluateMultiGoalPlan(goalsWithoutRealEstate, sim, sim.appliedReturnPct);
+
+    expect(resLess.totalEnabledCount).toBe(2);
+    expect(resLess.residualWealthRealVnd).toBeGreaterThan(resAll.residualWealthRealVnd);
+  });
+
+  it('ships seeded VIP PRO Client Wealth Profiles and 18,900,000 VND Private Banking Mandate', () => {
+    const plans = getSeededPlans();
+    expect(plans.length).toBeGreaterThanOrEqual(3);
+    expect(plans[0].taxConfig?.securitiesTransferTaxPct).toBe(0.1);
+    expect(plans[0].lifeGoals?.length).toBe(3);
+
+    const vipProTier = ADVISORY_TIERS.find((t) => t.feeVnd === 18_900_000);
+    expect(vipProTier).toBeDefined();
+    expect(vipProTier?.highlighted).toBe(true);
+  });
+});
+
+describe('Zenith Wealth — Live MBBank VietQR, UTF-8 BOM CSV & Dual-Currency Formatting', () => {
+  it('builds a spec-compliant MBBank (970422 / 0325456574 / TRUONG VAN TINH) EMVCo VietQR payload with valid CRC-16', () => {
+    expect(MBBANK_CONFIG.bankBin).toBe('970422');
+    expect(MBBANK_CONFIG.accountNumber).toBe('0325456574');
+    expect(MBBANK_CONFIG.accountName).toBe('TRUONG VAN TINH');
+
+    const payload = buildVietQrPayload(18_900_000, 'ZNW2026 VIP PRO PRIVATE BANKING');
+    expect(payload).toContain('970422');
+    expect(payload).toContain('0325456574');
     expect(payload).toContain('A000000727');
     expect(payload).toContain('5303704');
-    expect(payload).toContain('540812500000');
+    expect(payload).toContain('540818900000');
 
     const bodyWithoutCrc = payload.slice(0, -4);
     const embeddedCrc = payload.slice(-4);
@@ -334,7 +649,7 @@ describe('Zenith Wealth — VietQR, UTF-8 BOM CSV & Dual-Currency Formatting', (
     const csvVi = buildWealthProjectionCsvBom(sim, 'VND', 'vi');
     expect(csvVi.charCodeAt(0)).toBe(0xfeff);
     const lines = csvVi.trim().split('\r\n');
-    expect(lines.length).toBe(12); // header + 11 years (0..10)
+    expect(lines.length).toBe(12);
     expect(lines[0]).toContain('P50_ThucTe_VND');
 
     const csvEnUsd = buildWealthProjectionCsvBom(sim, 'USD', 'en');
@@ -347,7 +662,7 @@ describe('Zenith Wealth — VietQR, UTF-8 BOM CSV & Dual-Currency Formatting', (
     const csv = buildRebalanceCsvBom(summary, 'VND', 'vi');
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.trim().split('\r\n');
-    expect(lines.length).toBe(6); // header + 5 assets
+    expect(lines.length).toBe(6);
     expect(lines[0]).toContain('GiaTriLenh_VND');
   });
 

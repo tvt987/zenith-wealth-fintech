@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import type { CopyDictionary } from '../i18n/translations';
 import type { AdvisoryTier, BookingConfirmation, Currency, Locale } from '../types/wealth';
 import {
-  TECHCOMBANK_CONFIG,
+  MBBANK_CONFIG,
   buildVietQrPayload,
   sanitizeVietQrMemo,
 } from '../engines/vietqr';
@@ -138,7 +138,7 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
           </button>
         </div>
 
-        {/* Body Grid: Form (Left) + Live Techcombank VietQR (Right) */}
+        {/* Body Grid: Form (Left) + Live MBBank VietQR (Right) */}
         <div className="grid gap-6 p-5 md:grid-cols-12">
           <div className="space-y-4 md:col-span-7">
             <div className="rounded-xl border border-[#d4a853]/35 bg-[#d4a853]/8 p-3.5">
@@ -278,7 +278,7 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
             )}
           </div>
 
-          {/* Right: Live Local-Generated Techcombank VietQR Card */}
+          {/* Right: Live Local-Generated MBBank VietQR Card */}
           <div className="flex flex-col items-center justify-between rounded-xl border border-[var(--zw-border)] bg-[var(--zw-surface-elevated)]/70 p-4 text-center md:col-span-5">
             <div>
               <div className="font-mono-tabular text-[10px] font-bold tracking-wider text-[var(--zw-gold)]">
@@ -291,7 +291,7 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
-                  alt="Techcombank VietQR Payment Code"
+                  alt="MBBank VietQR Payment Code"
                   data-testid="vietqr-img"
                   className="h-44 w-44 object-contain"
                 />
@@ -306,18 +306,18 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
               <div className="flex items-center justify-between rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] px-2.5 py-1.5">
                 <div>
                   <div className="text-[10px] text-[var(--zw-ink-muted)]">
-                    {`${TECHCOMBANK_CONFIG.bankName} · BIN ${TECHCOMBANK_CONFIG.bankBin}`}
+                    {`${MBBANK_CONFIG.bankName} · BIN ${MBBANK_CONFIG.bankBin}`}
                   </div>
                   <div className="font-mono-tabular font-bold text-[var(--zw-ink)]">
-                    {TECHCOMBANK_CONFIG.accountNumber}
+                    {MBBANK_CONFIG.accountNumber}
                   </div>
                   <div className="font-mono-tabular text-[10px] font-semibold text-[var(--zw-gold)]">
-                    {TECHCOMBANK_CONFIG.accountName}
+                    {MBBANK_CONFIG.accountName}
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleCopy('account', TECHCOMBANK_CONFIG.accountNumber)}
+                  onClick={() => handleCopy('account', MBBANK_CONFIG.accountNumber)}
                   className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--zw-border)] px-2 py-1 text-[10px] font-semibold text-[var(--zw-ink)] hover:border-[#d4a853]"
                 >
                   {copiedField === 'account' ? (

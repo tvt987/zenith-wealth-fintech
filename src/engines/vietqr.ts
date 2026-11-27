@@ -1,7 +1,7 @@
-export const TECHCOMBANK_CONFIG = {
-  bankName: 'Techcombank',
-  bankBin: '970407',
-  accountNumber: '19077742964012',
+export const MBBANK_CONFIG = {
+  bankName: 'MBBank',
+  bankBin: '970422',
+  accountNumber: '0325456574',
   accountName: 'TRUONG VAN TINH',
   currencyCodeVnd: '704',
   countryCode: 'VN',
@@ -44,14 +44,14 @@ export function sanitizeVietQrMemo(rawMemo: string): string {
 
 /**
  * Builds a spec-compliant NAPAS 247 / EMVCo VietQR payload string for
- * Techcombank (970407 / 19077742964012 / TRUONG VAN TINH).
+ * MBBank (BIN 970422 / 0325456574 / TRUONG VAN TINH).
  */
 export function buildVietQrPayload(amountVnd: number, transferMemo: string): string {
   const cleanAmount = Math.max(0, Math.round(amountVnd));
-  const cleanMemo = sanitizeVietQrMemo(transferMemo || 'ZENITH WEALTH MANDATE');
+  const cleanMemo = sanitizeVietQrMemo(transferMemo || 'ZENITH WEALTH VIP PRO MANDATE');
 
   const beneficiaryInfo =
-    tlv('00', TECHCOMBANK_CONFIG.bankBin) + tlv('01', TECHCOMBANK_CONFIG.accountNumber);
+    tlv('00', MBBANK_CONFIG.bankBin) + tlv('01', MBBANK_CONFIG.accountNumber);
 
   const merchantAccountInfo =
     tlv('00', 'A000000727') + tlv('01', beneficiaryInfo) + tlv('02', 'QRIBFTTA');
@@ -62,9 +62,9 @@ export function buildVietQrPayload(amountVnd: number, transferMemo: string): str
     tlv('00', '01') +
     tlv('01', cleanAmount > 0 ? '12' : '11') +
     tlv('38', merchantAccountInfo) +
-    tlv('53', TECHCOMBANK_CONFIG.currencyCodeVnd) +
+    tlv('53', MBBANK_CONFIG.currencyCodeVnd) +
     (cleanAmount > 0 ? tlv('54', String(cleanAmount)) : '') +
-    tlv('58', TECHCOMBANK_CONFIG.countryCode) +
+    tlv('58', MBBANK_CONFIG.countryCode) +
     (additionalData ? tlv('62', additionalData) : '') +
     '6304';
 

@@ -98,9 +98,16 @@ export function SavedPlansDrawer({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-[var(--zw-ink)]">{plan.name}</div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-sm font-bold text-[var(--zw-ink)]">{plan.name}</span>
+                    {plan.clientTier && (
+                      <span className="rounded border border-[#d4a853]/40 bg-[#d4a853]/12 px-1.5 py-0.5 font-mono-tabular text-[9px] font-bold text-[var(--zw-gold)]">
+                        {plan.clientTier}
+                      </span>
+                    )}
+                  </div>
                   <div className="mt-0.5 font-mono-tabular text-[10px] text-[var(--zw-ink-muted)]">
-                    {`${plan.simulationInput.horizonYears} ${t.yearsUnit} · ${plan.simulationInput.riskProfile.toUpperCase()} · ${plan.savedAtIso.slice(0, 10)}`}
+                    {`${plan.simulationInput.horizonYears} ${t.yearsUnit} · ${plan.simulationInput.riskProfile.toUpperCase()} · ${plan.lifeGoals ? `${plan.lifeGoals.filter((g) => g.enabled).length} goals · ` : ''}${plan.savedAtIso.slice(0, 10)}`}
                   </div>
                 </div>
                 <button

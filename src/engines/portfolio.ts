@@ -467,8 +467,11 @@ export function generateEfficientFrontier(seed = 20260777): EfficientFrontierDat
   return {
     cloud: candidates,
     frontierCurve,
+    frontierPortfolios: frontierCurve,
     maxSharpe,
     minVolatility,
+    minVariance: minVolatility,
+    riskFreeRatePct: RISK_FREE_RATE_PCT,
     assetPoints,
   };
 }
