@@ -4,3 +4,8 @@ dist
 *.log
 .vite
 coverage
+__pycache__
+*.py[cod]
+.pytest_cache
+.venv
+venv

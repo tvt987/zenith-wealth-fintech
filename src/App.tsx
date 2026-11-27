@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import type {
   AdvisoryTier,
   AssetClassId,
@@ -45,13 +45,29 @@ import { loadSavedPlans, persistSavedPlans } from './engines/storage';
 import { Header } from './components/Header';
 import { FireSimulatorSection } from './components/FireSimulatorSection';
 import { PortfolioOptimizerSection } from './components/PortfolioOptimizerSection';
-import { StressTestSection } from './components/StressTestSection';
 import { TaxAndGoalsSection } from './components/TaxAndGoalsSection';
 import { AdvisorySection } from './components/AdvisorySection';
-import { BookingModal } from './components/BookingModal';
 import { SavedPlansDrawer } from './components/SavedPlansDrawer';
-import { PrintBlueprint } from './components/PrintBlueprint';
 import { Footer } from './components/Footer';
+
+const CrisisReplayPanel = lazy(() => import('./components/CrisisReplayPanel'));
+const TaxFxHedgingPanel = lazy(() => import('./components/TaxFxHedgingPanel'));
+const BlueprintPrintModal = lazy(() => import('./components/BlueprintPrintModal'));
+const VietQrCheckoutModal = lazy(() => import('./components/VietQrCheckoutModal'));
+
+function SectionLoadingSkeleton({ label }: { label: string }) {
+  return (
+    <div className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]/30 py-14">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="zw-card flex h-44 items-center justify-center rounded-2xl">
+          <span className="font-mono-tabular text-xs font-semibold tracking-widest text-[var(--zw-ink-muted)]">
+            {label}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>('vi');
@@ -69,6 +85,7 @@ export default function App() {
 
   const [savedPlans, setSavedPlans] = useState<SavedWealthPlan[]>(() => loadSavedPlans());
   const [plansDrawerOpen, setPlansDrawerOpen] = useState(false);
+  const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<AdvisoryTier | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -346,7 +363,7 @@ export default function App() {
   };
 
   const handlePrintBlueprint = () => {
-    window.print();
+    setBlueprintModalOpen(true);
   };
 
   return (
@@ -399,14 +416,18 @@ export default function App() {
             onSyncToFire={handleSyncToFire}
           />
 
-          <StressTestSection
-            t={t}
-            locale={locale}
-            currency={currency}
-            suite={stressSuite}
-            onApplyDefensiveHedge={handleApplyDefensiveHedge}
-            onApplyMaxSharpe={handleApplyMaxSharpeFromStress}
-          />
+          <Suspense
+            fallback={<SectionLoadingSkeleton label="LOADING CRISIS STRESS-TEST ENGINE..." />}
+          >
+            <CrisisReplayPanel
+              t={t}
+              locale={locale}
+              currency={currency}
+              suite={stressSuite}
+              onApplyDefensiveHedge={handleApplyDefensiveHedge}
+              onApplyMaxSharpe={handleApplyMaxSharpeFromStress}
+            />
+          </Suspense>
 
           <TaxAndGoalsSection
             t={t}
@@ -420,6 +441,27 @@ export default function App() {
             onSyncRetirementGoal={handleSyncRetirementGoal}
           />
 
+          <Suspense
+            fallback={
+              <SectionLoadingSkeleton label="LOADING MULTI-CURRENCY FX & TAX-LOSS HARVESTING LAB..." />
+            }
+          >
+            <TaxFxHedgingPanel
+              locale={locale}
+              currency={currency}
+              portfolioAumVnd={Math.max(
+                rebalanceSummary.totalPortfolioVnd,
+                simulationInput.initialCapitalVnd,
+                12_000_000_000,
+              )}
+              projectedRetirementCorpusVnd={Math.max(
+                simulation.finalPoint.p50Real,
+                simulation.fireTargetRealVnd,
+              )}
+              annualInflationPct={simulationInput.annualInflationPct}
+            />
+          </Suspense>
+
           <AdvisorySection
             t={t}
             locale={locale}
@@ -431,28 +473,38 @@ export default function App() {
         <Footer t={t} />
       </div>
 
-      {/* Printable A4 Private Wealth Mandate PDF */}
-      <PrintBlueprint
-        locale={locale}
-        currency={currency}
-        simulation={simulation}
-        portfolioMetrics={portfolioMetrics}
-        frontier={efficientFrontier}
-        targetWeights={targetWeights}
-        rebalanceSummary={rebalanceSummary}
-        stressSuite={stressSuite}
-        taxResult={taxResult}
-        goalsResult={goalsResult}
-      />
+      {/* Lazy-Loaded A4 Private Wealth Mandate Preview & Print Modal */}
+      {blueprintModalOpen && (
+        <Suspense fallback={null}>
+          <BlueprintPrintModal
+            open={blueprintModalOpen}
+            locale={locale}
+            currency={currency}
+            simulation={simulation}
+            portfolioMetrics={portfolioMetrics}
+            frontier={efficientFrontier}
+            targetWeights={targetWeights}
+            rebalanceSummary={rebalanceSummary}
+            stressSuite={stressSuite}
+            taxResult={taxResult}
+            goalsResult={goalsResult}
+            onClose={() => setBlueprintModalOpen(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* Modals & Drawers */}
-      <BookingModal
-        tier={selectedTier}
-        t={t}
-        locale={locale}
-        currency={currency}
-        onClose={() => setSelectedTier(null)}
-      />
+      {/* Lazy-Loaded MBBank VietQR Checkout Modal (isolates qrcode chunk) */}
+      {selectedTier && (
+        <Suspense fallback={null}>
+          <VietQrCheckoutModal
+            tier={selectedTier}
+            t={t}
+            locale={locale}
+            currency={currency}
+            onClose={() => setSelectedTier(null)}
+          />
+        </Suspense>
+      )}
 
       <SavedPlansDrawer
         open={plansDrawerOpen}

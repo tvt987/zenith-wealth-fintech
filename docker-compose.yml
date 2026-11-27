@@ -1,0 +1,77 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: zenith-wealth-web:3.0.0
+    container_name: zenith-wealth-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - zenith-net
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: zenith-wealth-api:3.0.0
+    container_name: zenith-wealth-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      ZENITH_CORS_ORIGINS: "http://localhost:8080,http://localhost:5173,http://localhost:4173"
+      DATABASE_URL: "postgresql://zenith:${POSTGRES_PASSWORD:-zenith_local_dev}@postgres:5432/zenith_wealth"
+      REDIS_URL: "redis://redis:6379/0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - zenith-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: zenith-wealth-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zenith_wealth
+      POSTGRES_USER: zenith
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zenith_local_dev}
+    volumes:
+      - zenith_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zenith -d zenith_wealth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - zenith-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: zenith-wealth-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - zenith_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - zenith-net
+
+volumes:
+  zenith_pgdata:
+  zenith_redisdata:
+
+networks:
+  zenith-net:
+    driver: bridge

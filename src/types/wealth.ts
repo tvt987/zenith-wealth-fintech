@@ -345,3 +345,136 @@ export interface BookingConfirmation {
   vietQrPayload: string;
   createdAtIso: string;
 }
+
+/* ============================================================================
+ * Zenith Wealth v3.0 — Multi-Currency FX Hedging, Tax-Loss Harvesting &
+ * 30-Year Sequence-of-Returns Glidepath Retirement Drawdown Types
+ * ============================================================================ */
+
+export type CurrencySleeveId = 'VND' | 'USD' | 'EUR' | 'XAU_SJC';
+
+export interface CurrencySleeveExposure {
+  id: CurrencySleeveId;
+  label: LocalizedText;
+  instrument: string;
+  weightPct: number;
+  baseValueVnd: number;
+  fxShockPct: number;
+  hedgeable: boolean;
+  effectiveHedgePct: number;
+  unhedgedPnlVnd: number;
+  hedgedPnlVnd: number;
+  carryCostVnd: number;
+  netHedgedPnlVnd: number;
+  color: string;
+}
+
+export interface FxHedgeConfig {
+  portfolioAumVnd: number;
+  usdVndShockPct: number; // -15% to +20%
+  goldShockPct: number; // -15% to +20%
+  eurVndShockPct: number; // -15% to +20%
+  forwardHedgeRatioPct: number; // 0% to 100%
+  annualCarryCostBps: number; // forward points / rate differential carry cost
+  sleeveWeightsPct: Record<CurrencySleeveId, number>;
+}
+
+export interface FxHedgeSimulationResult {
+  config: FxHedgeConfig;
+  sleeves: CurrencySleeveExposure[];
+  totalForeignFxExposureVnd: number;
+  hedgedNotionalVnd: number;
+  unhedgedPnlVnd: number;
+  hedgedGrossPnlVnd: number;
+  forwardCarryCostVnd: number;
+  netHedgedPnlVnd: number;
+  hedgeProtectionDeltaVnd: number;
+  unhedgedFxVolPct: number;
+  hedgedFxVolPct: number;
+  volReductionPct: number;
+  fxVar95UnhedgedVnd: number;
+  fxVar95HedgedVnd: number;
+}
+
+export interface TaxLotPosition {
+  id: string;
+  ticker: string;
+  name: LocalizedText;
+  replacementTicker: string;
+  replacementName: LocalizedText;
+  sleeve: CurrencySleeveId;
+  costBasisVnd: number;
+  marketValueVnd: number;
+  holdingDays: number;
+  recentPurchaseWithin30d: boolean;
+  pairCorrelation: number;
+}
+
+export interface TaxHarvestLotEvaluation {
+  lot: TaxLotPosition;
+  unrealizedPnlVnd: number;
+  unrealizedPnlPct: number;
+  eligibleForHarvest: boolean;
+  washSaleBlocked: boolean;
+  reasonCode: 'HARVEST_READY' | 'WASH_SALE_LOCK' | 'UNREALIZED_GAIN' | 'DE_MINIMIS';
+  grossTaxSavingsVnd: number;
+  executionCostVnd: number;
+  netTaxSavingsVnd: number;
+}
+
+export interface TaxLossHarvestingResult {
+  taxRatePct: number;
+  portfolioAumVnd: number;
+  enabled: boolean;
+  lots: TaxHarvestLotEvaluation[];
+  harvestedLotsCount: number;
+  washSaleBlockedCount: number;
+  totalHarvestableLossVnd: number;
+  grossTaxSavingsVnd: number;
+  totalExecutionCostVnd: number;
+  netTaxAlphaVnd: number;
+  netTaxAlphaUsd: number;
+  netTaxAlphaBps: number;
+  compounded10YrTaxAlphaVnd: number;
+}
+
+export type GlidepathStrategyId = 'rising-tent' | 'descending' | 'static-60-40';
+
+export interface GlidepathInput {
+  startingCorpusVnd: number;
+  safeWithdrawalRatePct: number; // 3.0% to 5.5%
+  retirementYears: number; // default 30
+  annualInflationPct: number;
+  strategy: GlidepathStrategyId;
+  initialEquityPct: number; // 30% to 80%
+  terminalEquityPct: number; // 20% to 80%
+  pathsCount?: number;
+  seed?: number;
+}
+
+export interface GlidepathYearlyPoint {
+  year: number;
+  equityWeightPct: number;
+  bondWeightPct: number;
+  annualWithdrawalRealVnd: number;
+  p10CorpusRealVnd: number;
+  p50CorpusRealVnd: number;
+  p90CorpusRealVnd: number;
+  survivalRatePct: number;
+}
+
+export type DrawdownSurvivalGrade = 'BULLETPROOF' | 'STRONG' | 'CAUTION' | 'AT_RISK';
+
+export interface GlidepathSimulationResult {
+  input: GlidepathInput;
+  survivalRatePct: number;
+  sequenceShockSurvivalPct: number;
+  survivalGrade: DrawdownSurvivalGrade;
+  initialMonthlyWithdrawalRealVnd: number;
+  medianTerminalWealthRealVnd: number;
+  p10TerminalWealthRealVnd: number;
+  p90TerminalWealthRealVnd: number;
+  medianDepletionYear: number | null;
+  p10DepletionYear: number | null;
+  series: GlidepathYearlyPoint[];
+}

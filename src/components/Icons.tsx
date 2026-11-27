@@ -186,3 +186,22 @@ export function SparklesIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function GlobeIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <circle cx="10" cy="10" r="7.2" />
+      <ellipse cx="10" cy="10" rx="3.4" ry="7.2" />
+      <path d="M3.2 7.5h13.6M3.2 12.5h13.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function LayersIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M10 3.2 17 7l-7 3.8L3 7l7-3.8Z" strokeLinejoin="round" />
+      <path d="m3 10.5 7 3.8 7-3.8M3 14l7 3.8 7-3.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

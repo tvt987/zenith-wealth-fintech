@@ -15,6 +15,7 @@ import { MBBANK_CONFIG } from '../engines/vietqr';
 import { formatCompactCurrency, formatCurrency, formatPercent, formatRatio } from '../engines/format';
 
 interface PrintBlueprintProps {
+  previewMode?: boolean;
   locale: Locale;
   currency: Currency;
   simulation: WealthSimulationResult;
@@ -28,6 +29,7 @@ interface PrintBlueprintProps {
 }
 
 export function PrintBlueprint({
+  previewMode = false,
   locale,
   currency,
   simulation,
@@ -45,12 +47,14 @@ export function PrintBlueprint({
   );
 
   return (
-    <div className="print-only mx-auto max-w-4xl bg-white p-4 text-[#0b1220]">
+    <div
+      className={`${previewMode ? 'block rounded-xl p-6' : 'print-only p-4'} mx-auto max-w-4xl bg-white text-[#0b1220]`}
+    >
       {/* Institutional Private Wealth Mandate Header */}
       <div className="flex items-end justify-between border-b-2 border-[#0b1220] pb-3">
         <div>
           <div className="font-mono-tabular text-[10px] font-bold tracking-[0.2em] text-[#8c6419]">
-            ZENITH WEALTH v2.0 VIP PRO · PRIVATE BANKING &amp; QUANTITATIVE MANDATE
+            ZENITH WEALTH v3.0 PRO · PRIVATE BANKING &amp; QUANTITATIVE MANDATE
           </div>
           <h1 className="mt-1 text-xl font-bold tracking-tight">
             {locale === 'vi'
@@ -265,7 +269,7 @@ export function PrintBlueprint({
         <div>
           {`Live MBBank VietQR Onboarding: ${MBBANK_CONFIG.bankName} (BIN ${MBBANK_CONFIG.bankBin}) · ${MBBANK_CONFIG.accountNumber} · ${MBBANK_CONFIG.accountName} · VIP PRO Mandate 18,900,000 VND`}
         </div>
-        <div className="font-mono-tabular font-bold">ZENITH WEALTH v2.0 PRO</div>
+        <div className="font-mono-tabular font-bold">ZENITH WEALTH v3.0 PRO</div>
       </div>
     </div>
   );

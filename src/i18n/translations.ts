@@ -6,6 +6,7 @@ export interface CopyDictionary {
   navPortfolio: string;
   navStress: string;
   navTaxGoals: string;
+  navFxLab: string;
   navAdvisory: string;
   navPlans: string;
   printBlueprint: string;
@@ -157,14 +158,15 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     navPortfolio: 'Markowitz',
     navStress: 'Stress-Test',
     navTaxGoals: 'Thuế & Mục Tiêu',
+    navFxLab: 'FX & TLH',
     navAdvisory: 'Cố Vấn',
     navPlans: 'Hồ Sơ',
     printBlueprint: 'In Mandate A4',
-    heroEyebrow: 'ZENITH WEALTH v2.0 VIP PRO · PRIVATE BANKING & QUANTITATIVE DESK',
+    heroEyebrow: 'ZENITH WEALTH v3.0 PRO · QUANTITATIVE PRIVATE BANKING & FASTAPI PLATFORM',
     heroTitle: 'Kiến Tạo Gia Sản Bền Vững Bằng ',
     heroTitleAccent: 'Độ Chính Xác Định Lượng',
     heroLead:
-      'Nền tảng Private Banking định lượng: 200 kịch bản Monte Carlo FIRE, Studio Đường Biên Hiệu Quả Markowitz 40 danh mục, Kiểm định khủng hoảng lịch sử 4 chế độ & Tối ưu thuế/phí Việt Nam (0.1% chuyển nhượng · 5% cổ tức).',
+      'Nền tảng Private Banking định lượng Full-Stack: 200 kịch bản Monte Carlo FIRE, Đường Biên Markowitz 40 danh mục, Tái Hiện Khủng Hoảng 4 chế độ, Phòng Ngừa FX Đa Tiền Tệ (VND/USD/EUR/SJC), Thu Hoạch Lỗ Thuế & Rút Vốn Glidepath 30 Năm.',
     ctaLaunchFire: 'Chạy Mô Phỏng FIRE',
     ctaOptimize: 'Studio Markowitz 40 Điểm',
     kpiP50Real: 'Tài Sản Trung Vị (Thực Tế)',
@@ -309,10 +311,10 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     bookingConfirmedTitle: 'Đã Khởi Tạo Mã Ủy Thác VIP PRO Thành Công',
     closeBtn: 'Đóng',
     footerTagline:
-      'Nền tảng Private Banking & Quản trị Gia sản Định lượng v2.0 VIP PRO bởi Trương Văn Tình · TVT Studio.',
+      'Nền tảng Private Banking & Quản trị Gia sản Định lượng Full-Stack v3.0 PRO bởi Trương Văn Tình · TVT Studio.',
     footerDisclaimer:
-      'Lưu ý: Các mô hình Monte Carlo, Đường Biên Markowitz, Stress-Test khủng hoảng và ước tính thuế Việt Nam phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
-    footerRights: 'Zenith Wealth v2.0 VIP PRO · TVT Studio 2026',
+      'Lưu ý: Các mô hình Monte Carlo, Đường Biên Markowitz, Stress-Test khủng hoảng, Phòng ngừa FX, Thu hoạch lỗ thuế và Glidepath 30 năm phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
+    footerRights: 'Zenith Wealth v3.0 PRO · TVT Studio 2026',
   },
   en: {
     brandSubtitle: 'PRIVATE WEALTH DESK',
@@ -320,14 +322,15 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     navPortfolio: 'Markowitz',
     navStress: 'Stress-Test',
     navTaxGoals: 'Tax & Goals',
+    navFxLab: 'FX & TLH',
     navAdvisory: 'Advisory',
     navPlans: 'Profiles',
     printBlueprint: 'Print Mandate A4',
-    heroEyebrow: 'ZENITH WEALTH v2.0 VIP PRO · PRIVATE BANKING & QUANTITATIVE DESK',
+    heroEyebrow: 'ZENITH WEALTH v3.0 PRO · QUANTITATIVE PRIVATE BANKING & FASTAPI PLATFORM',
     heroTitle: 'Architect Generational Wealth With ',
     heroTitleAccent: 'Institutional Precision',
     heroLead:
-      'Flagship Private Banking quantitative terminal: 200-path inflation-adjusted Monte Carlo FIRE engine, 40-portfolio Markowitz Efficient Frontier Studio, 4-regime Historical Crisis Stress-Test Replay & Vietnam Tax/Fee Drag Optimizer.',
+      'Full-Stack Quantitative Private Banking platform: 200-path Monte Carlo FIRE engine, 40-portfolio Markowitz Frontier Studio, 4-regime Crisis Replay, Multi-Currency FX Hedging & Tax-Loss Harvesting Lab, and 30-Year Glidepath Drawdown.',
     ctaLaunchFire: 'Launch FIRE Simulator',
     ctaOptimize: '40-Point Markowitz Studio',
     kpiP50Real: 'Projected Median (Real)',
@@ -472,9 +475,9 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     bookingConfirmedTitle: 'VIP PRO Advisory Mandate Reserved',
     closeBtn: 'Close',
     footerTagline:
-      'Flagship v2.0 VIP PRO Private Banking & Quantitative Wealth Platform engineered by Truong Van Tinh · TVT Studio.',
+      'Flagship v3.0 PRO Full-Stack Quantitative Private Banking Platform engineered by Truong Van Tinh · TVT Studio.',
     footerDisclaimer:
-      'Notice: Monte Carlo paths, Markowitz Frontier analytics, historical crisis replays, and Vietnam tax projections are quantitative planning models and do not constitute guaranteed future returns.',
-    footerRights: 'Zenith Wealth v2.0 VIP PRO · TVT Studio 2026',
+      'Notice: Monte Carlo paths, Markowitz Frontier analytics, historical crisis replays, FX hedging, tax-loss harvesting, and 30-year glidepath projections are quantitative planning models and do not constitute guaranteed future returns.',
+    footerRights: 'Zenith Wealth v3.0 PRO · TVT Studio 2026',
   },
 };

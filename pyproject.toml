@@ -1,0 +1,10 @@
+[project]
+name = "zenith-wealth-backend"
+version = "3.0.0"
+description = "Zenith Wealth v3.0 Quantitative Private Banking FastAPI Engine"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+addopts = "-v --tb=short"

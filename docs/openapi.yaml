@@ -1,0 +1,507 @@
+openapi: 3.1.0
+info:
+  title: Zenith Wealth Quantitative Private Banking API
+  version: 3.0.0
+  summary: Institutional Python 3.12 FastAPI Quantitative Wealth Engine
+  description: >
+    Production quantitative private banking backend powering Zenith Wealth v3.0:
+    seeded 200-path inflation-adjusted Monte Carlo FIRE trajectories, 40-point
+    Markowitz Efficient Frontier & Max-Sharpe Tangency optimization, cash-neutral
+    zero-sum Auto-Rebalancing, and Multi-Currency FX Hedging & Wash-Sale-Safe
+    Tax-Loss Harvesting.
+  contact:
+    name: Truong Van Tinh — Solution Architect
+    email: tinhkun102@gmail.com
+    url: https://github.com/tvt987/zenith-wealth-fintech
+servers:
+  - url: http://localhost:8000
+    description: Local FastAPI Uvicorn Server
+  - url: http://localhost:8080
+    description: Docker Compose Nginx Reverse Proxy
+
+tags:
+  - name: Operations
+    description: Service health & readiness telemetry
+  - name: Quantitative Wealth
+    description: Deterministic Monte Carlo, MPT Frontier, Rebalancer & FX/TLH Analytics
+
+paths:
+  /health:
+    get:
+      tags: [Operations]
+      summary: Service Liveness & Quantitative Engine Readiness
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy and all 4 quantitative engines are loaded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, version, timestamp_utc, engines]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  service:
+                    type: string
+                    example: zenith-wealth-api
+                  version:
+                    type: string
+                    example: 3.0.0
+                  timestamp_utc:
+                    type: string
+                    format: date-time
+                  engines:
+                    type: array
+                    items:
+                      type: string
+
+  /api/v1/wealth/monte-carlo:
+    post:
+      tags: [Quantitative Wealth]
+      summary: Run Seeded Inflation-Adjusted Monte Carlo FIRE Simulation
+      operationId: runMonteCarlo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonteCarloRequest'
+      responses:
+        '200':
+          description: Deterministic P10/P50/P90 nominal & real wealth trajectories with FIRE metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonteCarloResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/wealth/efficient-frontier:
+    post:
+      tags: [Quantitative Wealth]
+      summary: Compute 40-Point Markowitz Efficient Frontier & Max-Sharpe Tangency Portfolio
+      operationId: computeEfficientFrontier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EfficientFrontierRequest'
+      responses:
+        '200':
+          description: Monotonic frontier curve, Global Min-Variance, and Max-Sharpe Tangency weights
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EfficientFrontierResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/wealth/rebalance:
+    post:
+      tags: [Quantitative Wealth]
+      summary: Generate Zero-Sum Cash-Neutral Auto-Rebalance Trade Tickets
+      operationId: computeRebalance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RebalanceRequest'
+      responses:
+        '200':
+          description: Exact integer VND BUY/SELL/HOLD tickets strictly guaranteeing sum(delta_vnd) == 0
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RebalanceResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/wealth/fx-tax-hedge:
+    post:
+      tags: [Quantitative Wealth]
+      summary: Evaluate Multi-Currency FX Hedging & Automated Wash-Sale-Safe Tax-Loss Harvesting
+      operationId: computeFxTaxHedge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FxTaxHedgeRequest'
+      responses:
+        '200':
+          description: FX hedged vs unhedged P&L, volatility compression, FX VaR 95%, and net after-tax TLH alpha
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FxTaxHedgeResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  responses:
+    ValidationError:
+      description: Pydantic v2 Request Validation Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              detail:
+                type: array
+                items:
+                  type: object
+
+  schemas:
+    AssetWeightMap:
+      type: object
+      properties:
+        equity-etf:
+          type: number
+          minimum: 0
+        tech-ai:
+          type: number
+          minimum: 0
+        vn-bonds:
+          type: number
+          minimum: 0
+        gold-commodities:
+          type: number
+          minimum: 0
+        cash-reserve:
+          type: number
+          minimum: 0
+
+    MonteCarloRequest:
+      type: object
+      properties:
+        initial_capital_vnd:
+          type: number
+          minimum: 0
+          default: 1200000000
+        monthly_contribution_vnd:
+          type: number
+          minimum: 0
+          default: 45000000
+        horizon_years:
+          type: integer
+          minimum: 1
+          maximum: 45
+          default: 20
+        annual_inflation_pct:
+          type: number
+          minimum: 0
+          maximum: 20
+          default: 3.8
+        safe_withdrawal_rate_pct:
+          type: number
+          minimum: 1
+          maximum: 10
+          default: 4.0
+        monthly_retirement_expense_vnd:
+          type: number
+          minimum: 0
+          default: 65000000
+        risk_profile:
+          type: string
+          enum: [conservative, balanced, high-alpha, custom]
+          default: balanced
+        expected_return_pct:
+          type: [number, 'null']
+        volatility_pct:
+          type: [number, 'null']
+        paths_count:
+          type: integer
+          minimum: 20
+          maximum: 2000
+          default: 200
+        seed:
+          type: integer
+          minimum: 0
+          default: 20261127
+
+    YearlyPercentilePoint:
+      type: object
+      required:
+        - year
+        - calendar_year
+        - total_contributed_vnd
+        - p10_nominal
+        - p50_nominal
+        - p90_nominal
+        - p10_real
+        - p50_real
+        - p90_real
+        - fire_target_real
+        - fire_target_nominal
+      properties:
+        year: { type: integer }
+        calendar_year: { type: integer }
+        total_contributed_vnd: { type: number }
+        p10_nominal: { type: number }
+        p50_nominal: { type: number }
+        p90_nominal: { type: number }
+        p10_real: { type: number }
+        p50_real: { type: number }
+        p90_real: { type: number }
+        fire_target_real: { type: number }
+        fire_target_nominal: { type: number }
+
+    MonteCarloResponse:
+      type: object
+      required:
+        - applied_return_pct
+        - applied_volatility_pct
+        - paths_count
+        - seed
+        - compute_ms
+        - fire_target_real_vnd
+        - success_probability_pct
+        - final_point
+        - series
+      properties:
+        applied_return_pct: { type: number }
+        applied_volatility_pct: { type: number }
+        paths_count: { type: integer }
+        seed: { type: integer }
+        compute_ms: { type: number }
+        fire_target_real_vnd: { type: number }
+        fire_target_nominal_final_vnd: { type: number }
+        success_probability_pct: { type: number }
+        fire_year_p10: { type: [number, 'null'] }
+        fire_year_p50: { type: [number, 'null'] }
+        fire_year_p90: { type: [number, 'null'] }
+        safe_monthly_income_real_vnd: { type: number }
+        safe_monthly_income_nominal_vnd: { type: number }
+        total_compounding_alpha_vnd: { type: number }
+        final_point:
+          $ref: '#/components/schemas/YearlyPercentilePoint'
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/YearlyPercentilePoint'
+
+    EfficientFrontierRequest:
+      type: object
+      properties:
+        risk_free_rate_pct:
+          type: number
+          minimum: 0
+          maximum: 12
+          default: 4.5
+        points_count:
+          type: integer
+          minimum: 10
+          maximum: 80
+          default: 40
+        max_cash_weight:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.15
+        current_weights:
+          anyOf:
+            - $ref: '#/components/schemas/AssetWeightMap'
+            - type: 'null'
+
+    FrontierPortfolioPoint:
+      type: object
+      required:
+        - id
+        - label
+        - expected_return_pct
+        - volatility_pct
+        - sharpe_ratio
+        - dividend_yield_pct
+        - diversification_ratio
+        - weights
+      properties:
+        id: { type: string }
+        label: { type: string }
+        expected_return_pct: { type: number }
+        volatility_pct: { type: number }
+        sharpe_ratio: { type: number }
+        dividend_yield_pct: { type: number }
+        diversification_ratio: { type: number }
+        weights:
+          $ref: '#/components/schemas/AssetWeightMap'
+
+    EfficientFrontierResponse:
+      type: object
+      required: [risk_free_rate_pct, points_count, min_variance, max_sharpe, frontier]
+      properties:
+        risk_free_rate_pct: { type: number }
+        points_count: { type: integer }
+        min_variance:
+          $ref: '#/components/schemas/FrontierPortfolioPoint'
+        max_sharpe:
+          $ref: '#/components/schemas/FrontierPortfolioPoint'
+        frontier:
+          type: array
+          items:
+            $ref: '#/components/schemas/FrontierPortfolioPoint'
+        current_portfolio:
+          anyOf:
+            - $ref: '#/components/schemas/FrontierPortfolioPoint'
+            - type: 'null'
+        sharpe_uplift_available: { type: [number, 'null'] }
+        efficiency_score_pct: { type: [integer, 'null'] }
+
+    RebalanceRequest:
+      type: object
+      properties:
+        current_holdings_vnd:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          example:
+            equity-etf: 1120000000
+            tech-ai: 860000000
+            vn-bonds: 490000000
+            gold-commodities: 350000000
+            cash-reserve: 180000000
+        target_weights:
+          $ref: '#/components/schemas/AssetWeightMap'
+        min_trade_vnd:
+          type: integer
+          minimum: 0
+          default: 500000
+
+    RebalanceTicket:
+      type: object
+      required:
+        - asset_id
+        - ticker
+        - current_amount_vnd
+        - current_weight
+        - target_weight
+        - target_amount_vnd
+        - delta_vnd
+        - drift_pct
+        - action
+      properties:
+        asset_id: { type: string }
+        ticker: { type: string }
+        current_amount_vnd: { type: integer }
+        current_weight: { type: number }
+        target_weight: { type: number }
+        target_amount_vnd: { type: integer }
+        delta_vnd: { type: integer }
+        drift_pct: { type: number }
+        action:
+          type: string
+          enum: [BUY, SELL, HOLD]
+
+    RebalanceResponse:
+      type: object
+      required:
+        - total_portfolio_vnd
+        - total_buy_vnd
+        - total_sell_vnd
+        - net_delta_vnd
+        - max_abs_drift_pct
+        - turnover_pct
+        - normalized_target_weights
+        - tickets
+      properties:
+        total_portfolio_vnd: { type: integer }
+        total_buy_vnd: { type: integer }
+        total_sell_vnd: { type: integer }
+        net_delta_vnd:
+          type: integer
+          const: 0
+        max_abs_drift_pct: { type: number }
+        turnover_pct: { type: number }
+        normalized_target_weights:
+          $ref: '#/components/schemas/AssetWeightMap'
+        tickets:
+          type: array
+          items:
+            $ref: '#/components/schemas/RebalanceTicket'
+
+    TaxLotInput:
+      type: object
+      required: [id, ticker, replacement_ticker, sleeve, cost_basis_vnd, market_value_vnd]
+      properties:
+        id: { type: string }
+        ticker: { type: string }
+        replacement_ticker: { type: string }
+        sleeve:
+          type: string
+          enum: [VND, USD, EUR, XAU_SJC]
+        cost_basis_vnd: { type: integer, minimum: 1 }
+        market_value_vnd: { type: integer, minimum: 0 }
+        holding_days: { type: integer, minimum: 0, default: 180 }
+        recent_purchase_within_30d: { type: boolean, default: false }
+        pair_correlation: { type: number, minimum: 0, maximum: 1, default: 0.99 }
+
+    FxTaxHedgeRequest:
+      type: object
+      properties:
+        portfolio_aum_vnd: { type: integer, minimum: 100000000, default: 12000000000 }
+        usd_vnd_shock_pct: { type: number, minimum: -15, maximum: 20, default: 6.5 }
+        gold_shock_pct: { type: number, minimum: -15, maximum: 20, default: 9.0 }
+        eur_vnd_shock_pct: { type: number, minimum: -15, maximum: 20, default: 3.5 }
+        forward_hedge_ratio: { type: number, minimum: 0, maximum: 1, default: 0.5 }
+        annual_carry_cost_bps: { type: integer, minimum: 0, maximum: 500, default: 135 }
+        sleeve_weights:
+          type: object
+          additionalProperties: { type: number, minimum: 0 }
+          example: { VND: 0.38, USD: 0.36, EUR: 0.14, XAU_SJC: 0.12 }
+        tax_loss_harvesting_enabled: { type: boolean, default: true }
+        capital_gains_tax_rate_pct: { type: number, minimum: 5, maximum: 40, default: 20.0 }
+        tax_lots:
+          anyOf:
+            - type: array
+              items:
+                $ref: '#/components/schemas/TaxLotInput'
+            - type: 'null'
+
+    FxTaxHedgeResponse:
+      type: object
+      required:
+        - portfolio_aum_vnd
+        - forward_hedge_ratio
+        - unhedged_pnl_vnd
+        - net_hedged_pnl_vnd
+        - unhedged_fx_volatility_pct
+        - hedged_fx_volatility_pct
+        - volatility_reduction_pct
+        - net_tax_alpha_vnd
+        - net_tax_alpha_usd
+        - net_tax_alpha_bps
+      properties:
+        portfolio_aum_vnd: { type: integer }
+        forward_hedge_ratio: { type: number }
+        annual_carry_cost_bps: { type: integer }
+        normalized_sleeve_weights: { type: object }
+        sleeves:
+          type: array
+          items: { type: object }
+        unhedged_pnl_vnd: { type: integer }
+        hedged_gross_pnl_vnd: { type: integer }
+        forward_carry_cost_vnd: { type: integer }
+        net_hedged_pnl_vnd: { type: integer }
+        hedge_protection_delta_vnd: { type: integer }
+        unhedged_fx_volatility_pct: { type: number }
+        hedged_fx_volatility_pct: { type: number }
+        volatility_reduction_pct: { type: number }
+        fx_var_95_unhedged_vnd: { type: integer }
+        fx_var_95_hedged_vnd: { type: integer }
+        tlh_enabled: { type: boolean }
+        harvested_lots_count: { type: integer }
+        wash_sale_blocked_count: { type: integer }
+        total_harvestable_loss_vnd: { type: integer }
+        gross_tax_savings_vnd: { type: integer }
+        total_execution_cost_vnd: { type: integer }
+        net_tax_alpha_vnd: { type: integer }
+        net_tax_alpha_usd: { type: number }
+        net_tax_alpha_bps: { type: number }
+        compounded_10yr_tax_alpha_vnd: { type: integer }
+        tax_lots:
+          type: array
+          items: { type: object }

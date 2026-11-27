@@ -46,7 +46,7 @@ export function Header({
                 ZENITH WEALTH
               </span>
               <span className="hidden whitespace-nowrap rounded border border-[#d4a853]/45 bg-[#d4a853]/14 px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold tracking-wider text-[#d4a853] sm:inline-block">
-                V2.0 PRO
+                V3.0 PRO
               </span>
             </div>
             <p className="hidden whitespace-nowrap font-mono-tabular text-[10px] tracking-[0.14em] text-[var(--zw-ink-muted)] sm:block">
@@ -80,6 +80,12 @@ export function Header({
             className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-ink)]"
           >
             {t.navTaxGoals}
+          </a>
+          <a
+            href="#tax-fx-lab"
+            className="whitespace-nowrap text-xs font-medium tracking-wide text-[var(--zw-ink-muted)] transition-colors hover:text-[var(--zw-gold)]"
+          >
+            {t.navFxLab}
           </a>
           <a
             href="#private-advisory"
