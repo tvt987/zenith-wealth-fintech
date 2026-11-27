@@ -5,10 +5,11 @@ type IconProps = SVGProps<SVGSVGElement>;
 export function ZenithLogoIcon(props: IconProps) {
   return (
     <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" {...props}>
-      <rect width="36" height="36" rx="8" fill="#0C111B" stroke="#D4A853" strokeOpacity="0.55" strokeWidth="1.2" />
-      <path d="M9 11H27L12 25H27" stroke="#D4A853" strokeWidth="2.4" strokeLinecap="square" strokeLinejoin="miter" />
-      <path d="M9 25L17.5 17" stroke="#06B6D4" strokeWidth="1.7" strokeLinecap="square" />
-      <circle cx="27" cy="11" r="2.1" fill="#10B981" />
+      <rect width="36" height="36" rx="8" fill="#0B3D2E" stroke="#A67C2E" strokeOpacity="0.75" strokeWidth="1.2" />
+      <rect x="3" y="3" width="30" height="30" rx="5.5" stroke="#D4AE5E" strokeOpacity="0.28" strokeWidth="0.75" />
+      <path d="M10.5 11.5H25.5L11.5 24.5H25.5" stroke="#E5C886" strokeWidth="2.1" strokeLinecap="square" strokeLinejoin="miter" />
+      <path d="M10.5 24.5L18 17.5" stroke="#F7F5F0" strokeOpacity="0.7" strokeWidth="1.35" strokeLinecap="square" />
+      <circle cx="25.5" cy="11.5" r="1.9" fill="#D4AE5E" />
     </svg>
   );
 }
@@ -202,6 +203,24 @@ export function LayersIcon(props: IconProps) {
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
       <path d="M10 3.2 17 7l-7 3.8L3 7l7-3.8Z" strokeLinejoin="round" />
       <path d="m3 10.5 7 3.8 7-3.8M3 14l7 3.8 7-3.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function LandmarkIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M2.5 7.5 10 3l7.5 4.5H2.5Z" strokeLinejoin="round" />
+      <path d="M4.5 7.5V15M8.2 7.5V15M11.8 7.5V15M15.5 7.5V15M2.5 15h15M2 17.5h16" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function FileTextIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M5.5 2.5h6.2L15.5 6.3V16.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z" strokeLinejoin="round" />
+      <path d="M11.5 2.5v4h4M7.2 10h5.6M7.2 13h5.6M7.2 7h2.4" strokeLinecap="round" />
     </svg>
   );
 }

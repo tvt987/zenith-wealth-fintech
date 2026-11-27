@@ -33,8 +33,9 @@ def test_health_endpoint_and_security_headers() -> None:
     body = res.json()
     assert body["status"] == "ok"
     assert body["service"] == "zenith-wealth-api"
-    assert body["version"] == "3.0.0"
-    assert len(body["engines"]) == 4
+    assert body["version"] == "4.0.0"
+    assert len(body["engines"]) == 5
+    assert "generational-estate-trust-simulator" in body["engines"]
 
     assert res.headers["x-content-type-options"] == "nosniff"
     assert res.headers["x-frame-options"] == "DENY"
@@ -464,3 +465,225 @@ def test_tax_loss_harvesting_custom_lots_and_validation() -> None:
         json={"usd_vnd_shock_pct": 35.0, "forward_hedge_ratio": 1.5},
     )
     assert out_of_bounds.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# 6. Generational Estate Transfer & Family Trust (/api/v1/wealth/estate-transfer)
+# ---------------------------------------------------------------------------
+
+
+def test_estate_transfer_default_21_4b_mandate_and_sum_to_100_invariant() -> None:
+    res = client.post("/api/v1/wealth/estate-transfer", json={})
+    assert res.status_code == 200
+    data = res.json()
+
+    assert data["estate_aum_vnd"] == 21_400_000_000
+    assert data["heirs_count"] == 3
+    assert data["horizon_years"] == 25
+    assert len(data["heirs"]) == 3
+    assert len(data["series"]) == 26
+    total_share = sum(data["normalized_heir_shares_pct"]) + data["normalized_philanthropy_pct"]
+    assert total_share == pytest.approx(100.0, abs=1e-6)
+    assert data["final_trust_real_vnd"] > data["final_direct_real_vnd"]
+    assert data["net_real_wealth_preserved_vnd"] > 3_000_000_000
+
+
+def test_estate_transfer_supports_2_3_and_4_heirs_with_custom_weights() -> None:
+    for count, raw_weights in (
+        (2, [60.0, 40.0]),
+        (3, [50.0, 30.0, 20.0]),
+        (4, [40.0, 30.0, 20.0, 10.0]),
+    ):
+        res = client.post(
+            "/api/v1/wealth/estate-transfer",
+            json={
+                "heirs_count": count,
+                "heir_shares_pct": raw_weights,
+                "philanthropy_pct": 12.0,
+            },
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert len(body["heirs"]) == count
+        assert sum(body["normalized_heir_shares_pct"]) == pytest.approx(88.0, abs=1e-6)
+        assert body["normalized_philanthropy_pct"] == pytest.approx(12.0, abs=1e-6)
+
+
+def test_estate_transfer_philanthropy_boundary_zero_and_twenty_percent() -> None:
+    zero = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"heirs_count": 2, "philanthropy_pct": 0.0},
+    ).json()
+    assert zero["philanthropy"]["share_pct"] == 0.0
+    assert zero["philanthropy"]["trust_final_real_vnd"] == 0
+    assert sum(h["share_pct"] for h in zero["heirs"]) == pytest.approx(100.0, abs=1e-6)
+
+    max_phil = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"heirs_count": 4, "philanthropy_pct": 20.0},
+    ).json()
+    assert max_phil["philanthropy"]["share_pct"] == 20.0
+    assert max_phil["philanthropy"]["trust_final_real_vnd"] > 0
+    assert max_phil["philanthropy"]["annual_real_grant_vnd"] > 0
+    assert sum(h["share_pct"] for h in max_phil["heirs"]) == pytest.approx(80.0, abs=1e-6)
+
+
+def test_estate_transfer_exact_upfront_friction_and_trust_fee_savings() -> None:
+    res = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={
+            "estate_aum_vnd": 30_000_000_000,
+            "liquidity_reserve_pct": 20.0,
+            "direct_transfer_fee_pct": 7.0,
+            "market_impact_slippage_pct": 4.0,
+            "trust_setup_fee_pct": 1.0,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+
+    assert data["direct_transfer_fee_vnd"] == 2_100_000_000
+    # 30B * 80% illiquid * 4% impact = 960M
+    assert data["direct_market_impact_vnd"] == 960_000_000
+    assert data["direct_upfront_friction_vnd"] == 3_060_000_000
+    assert data["trust_setup_fee_vnd"] == 300_000_000
+    assert data["upfront_fee_savings_vnd"] == 2_760_000_000
+    assert data["trust_start_corpus_vnd"] == 29_700_000_000
+    assert data["direct_start_corpus_vnd"] == 26_940_000_000
+
+
+def test_estate_transfer_liquidity_reserve_reduces_slippage_and_improves_lcr() -> None:
+    low = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"liquidity_reserve_pct": 5.0},
+    ).json()
+    mid = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"liquidity_reserve_pct": 15.0},
+    ).json()
+    high = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"liquidity_reserve_pct": 30.0},
+    ).json()
+
+    assert high["direct_market_impact_vnd"] < mid["direct_market_impact_vnd"] < low["direct_market_impact_vnd"]
+    assert high["liquidity_coverage_ratio"] > mid["liquidity_coverage_ratio"] > low["liquidity_coverage_ratio"]
+    assert low["liquidity_grade"] == "ILLIQUID_RISK"
+    assert high["liquidity_grade"] == "SOVEREIGN"
+
+
+def test_estate_transfer_inflation_discounting_and_erosion_exactness() -> None:
+    zero_inf = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"annual_inflation_pct": 0.0, "horizon_years": 20},
+    ).json()
+    for pt in zero_inf["series"]:
+        assert pt["trust_real_vnd"] == pt["trust_nominal_vnd"]
+        assert pt["direct_real_vnd"] == pt["direct_nominal_vnd"]
+        assert pt["inflation_erosion_vnd"] == 0
+
+    with_inf = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"annual_inflation_pct": 4.2, "horizon_years": 20},
+    ).json()
+    expected_real = with_inf["final_trust_nominal_vnd"] / (1.042**20)
+    assert with_inf["final_trust_real_vnd"] == pytest.approx(expected_real, rel=1e-4)
+    assert with_inf["total_inflation_erosion_vnd"] == (
+        with_inf["final_trust_nominal_vnd"] - with_inf["final_trust_real_vnd"]
+    )
+    assert with_inf["total_inflation_erosion_vnd"] > 0
+
+
+def test_estate_transfer_exact_integer_wealth_conservation_across_heirs_and_endowment() -> None:
+    res = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={
+            "estate_aum_vnd": 27_345_678_901,
+            "heirs_count": 4,
+            "heir_shares_pct": [33.0, 27.0, 21.0, 19.0],
+            "philanthropy_pct": 13.5,
+            "horizon_years": 25,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+
+    sum_trust = sum(h["trust_final_real_vnd"] for h in data["heirs"]) + data["philanthropy"]["trust_final_real_vnd"]
+    sum_direct = sum(h["direct_final_real_vnd"] for h in data["heirs"]) + data["philanthropy"]["direct_final_real_vnd"]
+    sum_init = sum(h["initial_allocation_vnd"] for h in data["heirs"]) + data["philanthropy"]["initial_allocation_vnd"]
+
+    assert sum_trust == data["final_trust_real_vnd"]
+    assert sum_direct == data["final_direct_real_vnd"]
+    assert sum_init == data["estate_aum_vnd"]
+
+
+def test_estate_transfer_horizon_sensitivity_10y_vs_25y_vs_30y() -> None:
+    h10 = client.post("/api/v1/wealth/estate-transfer", json={"horizon_years": 10}).json()
+    h25 = client.post("/api/v1/wealth/estate-transfer", json={"horizon_years": 25}).json()
+    h30 = client.post("/api/v1/wealth/estate-transfer", json={"horizon_years": 30}).json()
+
+    assert len(h10["series"]) == 11
+    assert len(h25["series"]) == 26
+    assert len(h30["series"]) == 31
+    assert h30["final_trust_real_vnd"] > h25["final_trust_real_vnd"] > h10["final_trust_real_vnd"]
+    assert h30["net_real_wealth_preserved_vnd"] > h25["net_real_wealth_preserved_vnd"] > h10["net_real_wealth_preserved_vnd"]
+
+
+def test_estate_transfer_dividend_tax_deferral_expands_trust_advantage() -> None:
+    low_div = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"dividend_yield_pct": 0.5},
+    ).json()
+    high_div = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"dividend_yield_pct": 5.5},
+    ).json()
+    assert high_div["net_real_wealth_preserved_vnd"] > low_div["net_real_wealth_preserved_vnd"]
+    assert (high_div["trust_net_nominal_return_pct"] - high_div["direct_net_nominal_return_pct"]) > (
+        low_div["trust_net_nominal_return_pct"] - low_div["direct_net_nominal_return_pct"]
+    )
+
+
+def test_estate_transfer_honest_breakeven_when_trust_admin_fee_is_excessive() -> None:
+    res = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={
+            "horizon_years": 30,
+            "direct_transfer_fee_pct": 0.5,
+            "market_impact_slippage_pct": 0.0,
+            "trust_setup_fee_pct": 3.0,
+            "trust_annual_admin_bps": 190,
+            "dividend_yield_pct": 0.0,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["trust_net_nominal_return_pct"] < data["direct_net_nominal_return_pct"]
+    assert data["net_real_wealth_preserved_vnd"] < 0
+
+
+def test_estate_transfer_is_deterministic_and_scales_with_aum() -> None:
+    run_a = client.post("/api/v1/wealth/estate-transfer", json={"estate_aum_vnd": 20_000_000_000}).json()
+    run_b = client.post("/api/v1/wealth/estate-transfer", json={"estate_aum_vnd": 20_000_000_000}).json()
+    doubled = client.post("/api/v1/wealth/estate-transfer", json={"estate_aum_vnd": 40_000_000_000}).json()
+
+    assert run_a == run_b
+    assert doubled["final_trust_real_vnd"] == pytest.approx(run_a["final_trust_real_vnd"] * 2, rel=1e-5)
+    assert doubled["liquidity_coverage_ratio"] == run_a["liquidity_coverage_ratio"]
+
+
+def test_estate_transfer_rejects_invalid_bounds_and_mismatched_heir_weights_with_422() -> None:
+    bad_heirs = client.post("/api/v1/wealth/estate-transfer", json={"heirs_count": 5})
+    assert bad_heirs.status_code == 422
+
+    bad_phil = client.post("/api/v1/wealth/estate-transfer", json={"philanthropy_pct": 25.0})
+    assert bad_phil.status_code == 422
+
+    bad_horizon = client.post("/api/v1/wealth/estate-transfer", json={"horizon_years": 5})
+    assert bad_horizon.status_code == 422
+
+    mismatched_len = client.post(
+        "/api/v1/wealth/estate-transfer",
+        json={"heirs_count": 3, "heir_shares_pct": [50.0, 50.0]},
+    )
+    assert mismatched_len.status_code == 422

@@ -15,7 +15,7 @@ export function Footer({ t }: FooterProps) {
             <div className="flex items-center gap-2.5">
               <ZenithLogoIcon className="h-8 w-8" />
               <div>
-                <div className="text-sm font-bold tracking-[0.14em] text-[var(--zw-ink)]">
+                <div className="font-editorial text-lg font-bold tracking-[0.08em] text-[var(--zw-ink)]">
                   ZENITH WEALTH
                 </div>
                 <div className="font-mono-tabular text-[10px] tracking-[0.16em] text-[var(--zw-ink-muted)]">

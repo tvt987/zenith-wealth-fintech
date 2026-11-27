@@ -1028,3 +1028,303 @@ def compute_fx_tax_hedge(req: FxTaxHedgeRequest) -> FxTaxHedgeResponse:
         compounded_10yr_tax_alpha_vnd=compounded_10yr,
         tax_lots=evaluated_lots,
     )
+
+
+# ---------------------------------------------------------------------------
+# 5. Generational Estate Transfer, Family Trust & Estate Liquidity Engine (v4.0)
+# ---------------------------------------------------------------------------
+
+LIQUID_RESERVE_YIELD_PCT = 5.1
+VN_DIVIDEND_PIT_RATE = 0.05
+DIRECT_FRAGMENTATION_DRAG_RATE = 0.0055
+
+EstateLiquidityGrade = Literal["SOVEREIGN", "ADEQUATE", "TIGHT", "ILLIQUID_RISK"]
+
+
+class EstateTransferRequest(BaseModel):
+    estate_aum_vnd: int = Field(default=21_400_000_000, ge=1_000_000_000, le=5_000_000_000_000)
+    heirs_count: int = Field(default=3, ge=2, le=4)
+    heir_shares_pct: list[float] | None = None
+    philanthropy_pct: float = Field(default=10.0, ge=0.0, le=20.0)
+    horizon_years: int = Field(default=25, ge=10, le=30)
+    annual_return_pct: float = Field(default=9.4, ge=4.0, le=15.0)
+    dividend_yield_pct: float = Field(default=2.8, ge=0.0, le=6.0)
+    annual_inflation_pct: float = Field(default=3.8, ge=0.0, le=10.0)
+    liquidity_reserve_pct: float = Field(default=15.0, ge=5.0, le=35.0)
+    direct_transfer_fee_pct: float = Field(default=6.5, ge=0.5, le=15.0)
+    market_impact_slippage_pct: float = Field(default=3.2, ge=0.0, le=10.0)
+    trust_setup_fee_pct: float = Field(default=1.2, ge=0.1, le=4.0)
+    trust_annual_admin_bps: int = Field(default=45, ge=10, le=200)
+    annual_distribution_rate_pct: float = Field(default=2.0, ge=0.0, le=5.0)
+
+    @model_validator(mode="after")
+    def validate_heir_shares(self) -> EstateTransferRequest:
+        if self.heir_shares_pct is not None:
+            if len(self.heir_shares_pct) != self.heirs_count:
+                raise ValueError(
+                    f"heir_shares_pct length ({len(self.heir_shares_pct)}) must equal heirs_count ({self.heirs_count})"
+                )
+            if any(v < 0 for v in self.heir_shares_pct):
+                raise ValueError("All heir_shares_pct values must be non-negative")
+            if sum(self.heir_shares_pct) <= 0:
+                raise ValueError("Sum of heir_shares_pct must be strictly positive")
+        return self
+
+
+class HeirAllocationResult(BaseModel):
+    index: int
+    id: str
+    label: str
+    share_pct: float
+    initial_allocation_vnd: int
+    direct_final_real_vnd: int
+    trust_final_real_vnd: int
+    trust_advantage_real_vnd: int
+    annual_real_stipend_vnd: int
+
+
+class PhilanthropyEndowmentResult(BaseModel):
+    share_pct: float
+    initial_allocation_vnd: int
+    direct_final_real_vnd: int
+    trust_final_real_vnd: int
+    trust_advantage_real_vnd: int
+    annual_real_grant_vnd: int
+
+
+class EstateYearlyPoint(BaseModel):
+    year: int
+    calendar_year: int
+    direct_nominal_vnd: int
+    direct_real_vnd: int
+    trust_nominal_vnd: int
+    trust_real_vnd: int
+    real_advantage_vnd: int
+    inflation_erosion_vnd: int
+    cumulative_trust_distributions_real_vnd: int
+
+
+class EstateTransferResponse(BaseModel):
+    estate_aum_vnd: int
+    heirs_count: int
+    horizon_years: int
+    normalized_heir_shares_pct: list[float]
+    normalized_philanthropy_pct: float
+    heirs: list[HeirAllocationResult]
+    philanthropy: PhilanthropyEndowmentResult
+    direct_transfer_fee_vnd: int
+    direct_market_impact_vnd: int
+    direct_upfront_friction_vnd: int
+    trust_setup_fee_vnd: int
+    upfront_fee_savings_vnd: int
+    direct_start_corpus_vnd: int
+    trust_start_corpus_vnd: int
+    final_direct_nominal_vnd: int
+    final_direct_real_vnd: int
+    final_trust_nominal_vnd: int
+    final_trust_real_vnd: int
+    net_real_wealth_preserved_vnd: int
+    net_real_wealth_uplift_pct: float
+    total_inflation_erosion_vnd: int
+    cumulative_trust_distributions_real_vnd: int
+    immediate_liquidity_reserve_vnd: int
+    required_transition_liquidity_vnd: int
+    liquidity_coverage_ratio: float
+    liquidity_grade: EstateLiquidityGrade
+    blended_gross_return_pct: float
+    direct_net_nominal_return_pct: float
+    trust_net_nominal_return_pct: float
+    series: list[EstateYearlyPoint]
+
+
+def _classify_estate_liquidity_grade(ratio: float) -> EstateLiquidityGrade:
+    if ratio >= 1.50:
+        return "SOVEREIGN"
+    if ratio >= 1.15:
+        return "ADEQUATE"
+    if ratio >= 0.85:
+        return "TIGHT"
+    return "ILLIQUID_RISK"
+
+
+def _normalize_heir_shares(
+    heirs_count: int,
+    raw_shares: list[float] | None,
+    philanthropy_pct: float,
+) -> tuple[list[float], float]:
+    phil = round(float(philanthropy_pct), 2)
+    heir_pool = round(100.0 - phil, 2)
+
+    default_templates: dict[int, list[float]] = {
+        2: [55.0, 45.0],
+        3: [35.0, 30.0, 25.0],
+        4: [34.0, 26.0, 22.0, 18.0],
+    }
+    base = list(raw_shares) if raw_shares is not None else default_templates[heirs_count]
+    total_raw = sum(base)
+    scaled = [round((v / total_raw) * heir_pool, 2) for v in base]
+    diff = round(heir_pool - sum(scaled), 2)
+    if abs(diff) > 0:
+        anchor_idx = max(range(heirs_count), key=lambda i: scaled[i])
+        scaled[anchor_idx] = round(max(0.0, scaled[anchor_idx] + diff), 2)
+    return scaled, phil
+
+
+def compute_estate_transfer(req: EstateTransferRequest) -> EstateTransferResponse:
+    heir_shares_pct, phil_pct = _normalize_heir_shares(
+        req.heirs_count,
+        req.heir_shares_pct,
+        req.philanthropy_pct,
+    )
+
+    liquid_weight = req.liquidity_reserve_pct / 100.0
+    invested_weight = 1.0 - liquid_weight
+
+    direct_transfer_fee = int(round(req.estate_aum_vnd * (req.direct_transfer_fee_pct / 100.0)))
+    direct_market_impact = int(
+        round(req.estate_aum_vnd * invested_weight * (req.market_impact_slippage_pct / 100.0))
+    )
+    direct_upfront_friction = direct_transfer_fee + direct_market_impact
+    direct_start = max(0, req.estate_aum_vnd - direct_upfront_friction)
+
+    trust_setup_fee = int(round(req.estate_aum_vnd * (req.trust_setup_fee_pct / 100.0)))
+    trust_start = max(0, req.estate_aum_vnd - trust_setup_fee)
+    upfront_fee_savings = direct_upfront_friction - trust_setup_fee
+
+    immediate_liq_reserve = int(round(req.estate_aum_vnd * liquid_weight))
+    two_yr_stipend = int(round(req.estate_aum_vnd * (req.annual_distribution_rate_pct / 100.0) * 2.0))
+    required_transition_liq = max(1, direct_transfer_fee + two_yr_stipend)
+    liquidity_coverage = round(immediate_liq_reserve / float(required_transition_liq), 2)
+    liquidity_grade = _classify_estate_liquidity_grade(liquidity_coverage)
+
+    blended_gross = (
+        invested_weight * (req.annual_return_pct / 100.0)
+        + liquid_weight * (LIQUID_RESERVE_YIELD_PCT / 100.0)
+    )
+    div_pit_drag = (req.dividend_yield_pct / 100.0) * VN_DIVIDEND_PIT_RATE
+    dist_rate = req.annual_distribution_rate_pct / 100.0
+    trust_admin_rate = req.trust_annual_admin_bps / 10_000.0
+
+    direct_net_rate = blended_gross - div_pit_drag - DIRECT_FRAGMENTATION_DRAG_RATE - dist_rate
+    trust_net_rate = blended_gross - trust_admin_rate - dist_rate
+
+    infl_rate = req.annual_inflation_pct / 100.0
+    series: list[EstateYearlyPoint] = []
+    direct_nom = float(direct_start)
+    trust_nom = float(trust_start)
+    cum_trust_dist_real = 0.0
+
+    for year in range(req.horizon_years + 1):
+        infl_factor = (1.0 + infl_rate) ** year
+        if year > 0:
+            cum_trust_dist_real += (trust_nom * dist_rate) / infl_factor
+            direct_nom = max(0.0, direct_nom * (1.0 + direct_net_rate))
+            trust_nom = max(0.0, trust_nom * (1.0 + trust_net_rate))
+
+        direct_real = direct_nom / infl_factor
+        trust_real = trust_nom / infl_factor
+        series.append(
+            EstateYearlyPoint(
+                year=year,
+                calendar_year=BASE_CALENDAR_YEAR + year,
+                direct_nominal_vnd=int(round(direct_nom)),
+                direct_real_vnd=int(round(direct_real)),
+                trust_nominal_vnd=int(round(trust_nom)),
+                trust_real_vnd=int(round(trust_real)),
+                real_advantage_vnd=int(round(trust_real - direct_real)),
+                inflation_erosion_vnd=int(round(max(0.0, trust_nom - trust_real))),
+                cumulative_trust_distributions_real_vnd=int(round(cum_trust_dist_real)),
+            )
+        )
+
+    final_pt = series[-1]
+    net_real_preserved = final_pt.trust_real_vnd - final_pt.direct_real_vnd
+    net_uplift_pct = (
+        round((net_real_preserved / float(final_pt.direct_real_vnd)) * 100.0, 2)
+        if final_pt.direct_real_vnd > 0
+        else 0.0
+    )
+
+    heir_labels = (
+        "Heir I (G2 Primary)",
+        "Heir II (G2 Secondary)",
+        "Heir III (G3 Legacy)",
+        "Heir IV (Family Branch)",
+    )
+    heirs: list[HeirAllocationResult] = []
+    for idx, share in enumerate(heir_shares_pct):
+        frac = share / 100.0
+        init_alloc = int(round(req.estate_aum_vnd * frac))
+        d_real = int(round(final_pt.direct_real_vnd * frac))
+        t_real = int(round(final_pt.trust_real_vnd * frac))
+        heirs.append(
+            HeirAllocationResult(
+                index=idx,
+                id=f"heir-{idx + 1}",
+                label=heir_labels[idx] if idx < len(heir_labels) else f"Heir {idx + 1}",
+                share_pct=share,
+                initial_allocation_vnd=init_alloc,
+                direct_final_real_vnd=d_real,
+                trust_final_real_vnd=t_real,
+                trust_advantage_real_vnd=t_real - d_real,
+                annual_real_stipend_vnd=int(round(t_real * dist_rate)),
+            )
+        )
+
+    phil_frac = phil_pct / 100.0
+    phil_d_real = int(round(final_pt.direct_real_vnd * phil_frac))
+    phil_t_real = int(round(final_pt.trust_real_vnd * phil_frac))
+    philanthropy = PhilanthropyEndowmentResult(
+        share_pct=phil_pct,
+        initial_allocation_vnd=int(round(req.estate_aum_vnd * phil_frac)),
+        direct_final_real_vnd=phil_d_real,
+        trust_final_real_vnd=phil_t_real,
+        trust_advantage_real_vnd=phil_t_real - phil_d_real,
+        annual_real_grant_vnd=int(round(phil_t_real * dist_rate)),
+    )
+
+    # Exact integer conservation reconciliation on Heir I
+    if heirs:
+        sum_trust = sum(h.trust_final_real_vnd for h in heirs) + philanthropy.trust_final_real_vnd
+        sum_direct = sum(h.direct_final_real_vnd for h in heirs) + philanthropy.direct_final_real_vnd
+        sum_init = sum(h.initial_allocation_vnd for h in heirs) + philanthropy.initial_allocation_vnd
+
+        heirs[0].trust_final_real_vnd += final_pt.trust_real_vnd - sum_trust
+        heirs[0].direct_final_real_vnd += final_pt.direct_real_vnd - sum_direct
+        heirs[0].trust_advantage_real_vnd = (
+            heirs[0].trust_final_real_vnd - heirs[0].direct_final_real_vnd
+        )
+        heirs[0].initial_allocation_vnd += req.estate_aum_vnd - sum_init
+
+    return EstateTransferResponse(
+        estate_aum_vnd=req.estate_aum_vnd,
+        heirs_count=req.heirs_count,
+        horizon_years=req.horizon_years,
+        normalized_heir_shares_pct=heir_shares_pct,
+        normalized_philanthropy_pct=phil_pct,
+        heirs=heirs,
+        philanthropy=philanthropy,
+        direct_transfer_fee_vnd=direct_transfer_fee,
+        direct_market_impact_vnd=direct_market_impact,
+        direct_upfront_friction_vnd=direct_upfront_friction,
+        trust_setup_fee_vnd=trust_setup_fee,
+        upfront_fee_savings_vnd=upfront_fee_savings,
+        direct_start_corpus_vnd=direct_start,
+        trust_start_corpus_vnd=trust_start,
+        final_direct_nominal_vnd=final_pt.direct_nominal_vnd,
+        final_direct_real_vnd=final_pt.direct_real_vnd,
+        final_trust_nominal_vnd=final_pt.trust_nominal_vnd,
+        final_trust_real_vnd=final_pt.trust_real_vnd,
+        net_real_wealth_preserved_vnd=net_real_preserved,
+        net_real_wealth_uplift_pct=net_uplift_pct,
+        total_inflation_erosion_vnd=final_pt.inflation_erosion_vnd,
+        cumulative_trust_distributions_real_vnd=final_pt.cumulative_trust_distributions_real_vnd,
+        immediate_liquidity_reserve_vnd=immediate_liq_reserve,
+        required_transition_liquidity_vnd=required_transition_liq,
+        liquidity_coverage_ratio=liquidity_coverage,
+        liquidity_grade=liquidity_grade,
+        blended_gross_return_pct=round(blended_gross * 100.0, 2),
+        direct_net_nominal_return_pct=round(direct_net_rate * 100.0, 2),
+        trust_net_nominal_return_pct=round(trust_net_rate * 100.0, 2),
+        series=series,
+    )

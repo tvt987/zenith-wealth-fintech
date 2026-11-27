@@ -22,6 +22,9 @@ export default defineConfig({
           if (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) {
             return 'engines';
           }
+          if (id.includes('/src/i18n/') || id.includes('\\src\\i18n\\')) {
+            return 'i18n';
+          }
           return undefined;
         },
       },

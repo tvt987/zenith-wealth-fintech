@@ -3,6 +3,8 @@ import type {
   AdvisoryTier,
   AssetClassId,
   Currency,
+  EstateHeirCount,
+  EstateTransferInput,
   HoldingsMap,
   LifeGoal,
   Locale,
@@ -37,6 +39,14 @@ import {
   evaluateMultiGoalPlan,
 } from './engines/taxGoalsEngine';
 import {
+  DEFAULT_ESTATE_TRANSFER_INPUT,
+  buildEstateMandateMarkdown,
+  createEqualHeirShares,
+  createLegacyTieredShares,
+  normalizeEstateAllocation,
+  simulateEstateTransfer,
+} from './engines/estateTransferEngine';
+import {
   buildRebalanceCsvBom,
   buildWealthProjectionCsvBom,
   triggerTextDownload,
@@ -52,12 +62,13 @@ import { Footer } from './components/Footer';
 
 const CrisisReplayPanel = lazy(() => import('./components/CrisisReplayPanel'));
 const TaxFxHedgingPanel = lazy(() => import('./components/TaxFxHedgingPanel'));
+const EstateTransferStudio = lazy(() => import('./components/EstateTransferStudio'));
 const BlueprintPrintModal = lazy(() => import('./components/BlueprintPrintModal'));
 const VietQrCheckoutModal = lazy(() => import('./components/VietQrCheckoutModal'));
 
 function SectionLoadingSkeleton({ label }: { label: string }) {
   return (
-    <div className="border-b border-[var(--zw-border)] bg-[var(--zw-surface)]/30 py-14">
+    <div className="border-b border-[var(--zw-border)] bg-[var(--zw-bg)] py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="zw-card flex h-44 items-center justify-center rounded-2xl">
           <span className="font-mono-tabular text-xs font-semibold tracking-widest text-[var(--zw-ink-muted)]">
@@ -72,7 +83,8 @@ function SectionLoadingSkeleton({ label }: { label: string }) {
 export default function App() {
   const [locale, setLocale] = useState<Locale>('vi');
   const [currency, setCurrency] = useState<Currency>('VND');
-  const [theme, setTheme] = useState<Theme>('dark');
+  // Default: Swiss Private Banking Editorial Daylight (Alabaster #F7F5F0)
+  const [theme, setTheme] = useState<Theme>('light');
   const [chartMode, setChartMode] = useState<'real' | 'nominal'>('real');
 
   const [simulationInput, setSimulationInput] = useState<WealthSimulationInput>(
@@ -82,6 +94,9 @@ export default function App() {
   const [currentHoldings, setCurrentHoldings] = useState<HoldingsMap>(createDefaultHoldings);
   const [taxConfig, setTaxConfig] = useState<VietnamTaxConfig>(DEFAULT_VIETNAM_TAX_CONFIG);
   const [lifeGoals, setLifeGoals] = useState<LifeGoal[]>(() => createDefaultLifeGoals(19_500_000_000));
+  const [estateInput, setEstateInput] = useState<EstateTransferInput>(
+    DEFAULT_ESTATE_TRANSFER_INPUT,
+  );
 
   const [savedPlans, setSavedPlans] = useState<SavedWealthPlan[]>(() => loadSavedPlans());
   const [plansDrawerOpen, setPlansDrawerOpen] = useState(false);
@@ -187,6 +202,9 @@ export default function App() {
     () => evaluateMultiGoalPlan(lifeGoals, simulation, simulation.appliedReturnPct),
     [lifeGoals, simulation],
   );
+
+  // Generational Estate Transfer & Family Trust Simulation (v4.0 Flagship)
+  const estateResult = useMemo(() => simulateEstateTransfer(estateInput), [estateInput]);
 
   // Handlers
   const handleUpdateSimInput = (patch: Partial<WealthSimulationInput>) => {
@@ -294,6 +312,78 @@ export default function App() {
     );
   };
 
+  // Estate Transfer Studio handlers (v4.0)
+  const handleUpdateEstateInput = (patch: Partial<EstateTransferInput>) => {
+    setEstateInput((prev) => {
+      const merged = { ...prev, ...patch };
+      if (patch.philanthropyPct !== undefined) {
+        const norm = normalizeEstateAllocation(
+          merged.heirsCount,
+          merged.heirSharesPct,
+          patch.philanthropyPct,
+        );
+        return {
+          ...merged,
+          philanthropyPct: norm.philanthropyPct,
+          heirSharesPct: norm.heirSharesPct,
+        };
+      }
+      return merged;
+    });
+  };
+
+  const handleSelectEstateHeirCount = (count: EstateHeirCount) => {
+    setEstateInput((prev) => {
+      const shares = createLegacyTieredShares(count, prev.philanthropyPct);
+      return {
+        ...prev,
+        heirsCount: count,
+        heirSharesPct: shares,
+      };
+    });
+  };
+
+  const handleSlideHeirShare = (index: number, nextShare: number) => {
+    setEstateInput((prev) => {
+      const norm = normalizeEstateAllocation(
+        prev.heirsCount,
+        prev.heirSharesPct,
+        prev.philanthropyPct,
+        index,
+        nextShare,
+      );
+      return {
+        ...prev,
+        heirSharesPct: norm.heirSharesPct,
+        philanthropyPct: norm.philanthropyPct,
+      };
+    });
+  };
+
+  const handleApplyEstatePreset = (mode: 'equal' | 'legacy') => {
+    setEstateInput((prev) => ({
+      ...prev,
+      heirSharesPct:
+        mode === 'equal'
+          ? createEqualHeirShares(prev.heirsCount, prev.philanthropyPct)
+          : createLegacyTieredShares(prev.heirsCount, prev.philanthropyPct),
+    }));
+  };
+
+  const handleExportEstateMarkdown = () => {
+    const md = buildEstateMandateMarkdown(estateResult, currency, locale);
+    triggerTextDownload(
+      `zenith-estate-mandate-${currency.toLowerCase()}.md`,
+      md,
+      'text/markdown;charset=utf-8',
+    );
+    showToast(
+      locale === 'vi'
+        ? 'Đã xuất Hồ Sơ Ủy Thác Di Sản & Family Trust (.md UTF-8 BOM)'
+        : 'Exported Private Estate & Family Trust Mandate (.md UTF-8 BOM)',
+    );
+  };
+
   const handleExportWealthCsv = () => {
     const csv = buildWealthProjectionCsvBom(simulation, currency, locale);
     triggerTextDownload(
@@ -326,7 +416,7 @@ export default function App() {
     const newPlan: SavedWealthPlan = {
       id: `plan-${Date.now()}`,
       name,
-      clientTier: 'PRIVATE VIP PRO',
+      clientTier: 'SWISS PRIVATE V4',
       savedAtIso: new Date().toISOString(),
       simulationInput: effectiveSimInput,
       targetWeights: { ...targetWeights },
@@ -387,6 +477,8 @@ export default function App() {
             t={t}
             locale={locale}
             currency={currency}
+            consolidatedAumVnd={estateInput.estateAumVnd}
+            estateTrustPreservedVnd={estateResult.netRealWealthPreservedVnd}
             input={effectiveSimInput}
             simulation={simulation}
             portfolioMetrics={portfolioMetrics}
@@ -462,6 +554,26 @@ export default function App() {
             />
           </Suspense>
 
+          {/* v4.0 Flagship: Generational Wealth Transfer, Family Trust & Estate Liquidity Studio */}
+          <Suspense
+            fallback={
+              <SectionLoadingSkeleton label="LOADING GENERATIONAL ESTATE & FAMILY TRUST STUDIO..." />
+            }
+          >
+            <EstateTransferStudio
+              locale={locale}
+              currency={currency}
+              input={estateInput}
+              result={estateResult}
+              onUpdateInput={handleUpdateEstateInput}
+              onSelectHeirCount={handleSelectEstateHeirCount}
+              onSlideHeirShare={handleSlideHeirShare}
+              onApplyPreset={handleApplyEstatePreset}
+              onExportMarkdown={handleExportEstateMarkdown}
+              onPrintDossier={handlePrintBlueprint}
+            />
+          </Suspense>
+
           <AdvisorySection
             t={t}
             locale={locale}
@@ -473,7 +585,7 @@ export default function App() {
         <Footer t={t} />
       </div>
 
-      {/* Lazy-Loaded A4 Private Wealth Mandate Preview & Print Modal */}
+      {/* Lazy-Loaded A4 Private Wealth & Family Estate Mandate Preview & Print Modal */}
       {blueprintModalOpen && (
         <Suspense fallback={null}>
           <BlueprintPrintModal
@@ -488,6 +600,7 @@ export default function App() {
             stressSuite={stressSuite}
             taxResult={taxResult}
             goalsResult={goalsResult}
+            estateResult={estateResult}
             onClose={() => setBlueprintModalOpen(false)}
           />
         </Suspense>
@@ -523,10 +636,10 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-[#d4a853]/50 bg-[#0c111b] px-4 py-3 text-xs font-medium text-[#f8fafc] shadow-xl"
+          className="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-[var(--zw-gold)]/60 bg-[var(--zw-forest)] px-4 py-3 text-xs font-medium text-[var(--zw-forest-ink)] shadow-xl"
         >
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#10b981]" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#D4AE5E]" />
             <span>{toastMessage}</span>
           </div>
         </div>

@@ -7,6 +7,7 @@ export interface CopyDictionary {
   navStress: string;
   navTaxGoals: string;
   navFxLab: string;
+  navEstate: string;
   navAdvisory: string;
   navPlans: string;
   printBlueprint: string;
@@ -153,20 +154,21 @@ export interface CopyDictionary {
 
 export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
   vi: {
-    brandSubtitle: 'PRIVATE WEALTH DESK',
+    brandSubtitle: 'ZÜRICH · SAIGON · PRIVATE DESK',
     navFire: 'FIRE',
     navPortfolio: 'Markowitz',
-    navStress: 'Stress-Test',
-    navTaxGoals: 'Thuế & Mục Tiêu',
+    navStress: 'Khủng Hoảng',
+    navTaxGoals: 'Thuế VN',
     navFxLab: 'FX & TLH',
+    navEstate: 'Di Sản Trust',
     navAdvisory: 'Cố Vấn',
     navPlans: 'Hồ Sơ',
-    printBlueprint: 'In Mandate A4',
-    heroEyebrow: 'ZENITH WEALTH v3.0 PRO · QUANTITATIVE PRIVATE BANKING & FASTAPI PLATFORM',
-    heroTitle: 'Kiến Tạo Gia Sản Bền Vững Bằng ',
-    heroTitleAccent: 'Độ Chính Xác Định Lượng',
+    printBlueprint: 'Mandate A4',
+    heroEyebrow: 'ZENITH WEALTH v4.0 · SWISS PRIVATE BANKING EDITORIAL & FASTAPI QUANT',
+    heroTitle: 'Kiến Tạo & Kế Thừa Gia Sản Với ',
+    heroTitleAccent: 'Chuẩn Mực Thụy Sĩ',
     heroLead:
-      'Nền tảng Private Banking định lượng Full-Stack: 200 kịch bản Monte Carlo FIRE, Đường Biên Markowitz 40 danh mục, Tái Hiện Khủng Hoảng 4 chế độ, Phòng Ngừa FX Đa Tiền Tệ (VND/USD/EUR/SJC), Thu Hoạch Lỗ Thuế & Rút Vốn Glidepath 30 Năm.',
+      'Nền tảng Private Banking định lượng Full-Stack: 200 kịch bản Monte Carlo FIRE, Đường Biên Markowitz 40 danh mục, Tái Hiện Khủng Hoảng 4 chế độ, Phòng Ngừa FX & Tax-Loss Harvesting, và Chuyển Giao Di Sản & Quỹ Tín Thác Gia Tộc 25 năm.',
     ctaLaunchFire: 'Chạy Mô Phỏng FIRE',
     ctaOptimize: 'Studio Markowitz 40 Điểm',
     kpiP50Real: 'Tài Sản Trung Vị (Thực Tế)',
@@ -311,26 +313,27 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     bookingConfirmedTitle: 'Đã Khởi Tạo Mã Ủy Thác VIP PRO Thành Công',
     closeBtn: 'Đóng',
     footerTagline:
-      'Nền tảng Private Banking & Quản trị Gia sản Định lượng Full-Stack v3.0 PRO bởi Trương Văn Tình · TVT Studio.',
+      'Nền tảng Swiss Private Banking & Quản trị Gia sản Định lượng Full-Stack v4.0 bởi Trương Văn Tình · TVT Studio.',
     footerDisclaimer:
-      'Lưu ý: Các mô hình Monte Carlo, Đường Biên Markowitz, Stress-Test khủng hoảng, Phòng ngừa FX, Thu hoạch lỗ thuế và Glidepath 30 năm phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
-    footerRights: 'Zenith Wealth v3.0 PRO · TVT Studio 2026',
+      'Lưu ý: Các mô hình Monte Carlo, Đường Biên Markowitz, Stress-Test khủng hoảng, Phòng ngừa FX, Thu hoạch lỗ thuế, Glidepath 30 năm và Chuyển giao Di sản Family Trust phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
+    footerRights: 'Zenith Wealth v4.0 Private · TVT Studio 2026',
   },
   en: {
-    brandSubtitle: 'PRIVATE WEALTH DESK',
+    brandSubtitle: 'ZÜRICH · SAIGON · PRIVATE DESK',
     navFire: 'FIRE',
     navPortfolio: 'Markowitz',
-    navStress: 'Stress-Test',
-    navTaxGoals: 'Tax & Goals',
+    navStress: 'Crisis',
+    navTaxGoals: 'VN Tax',
     navFxLab: 'FX & TLH',
+    navEstate: 'Estate Trust',
     navAdvisory: 'Advisory',
     navPlans: 'Profiles',
-    printBlueprint: 'Print Mandate A4',
-    heroEyebrow: 'ZENITH WEALTH v3.0 PRO · QUANTITATIVE PRIVATE BANKING & FASTAPI PLATFORM',
-    heroTitle: 'Architect Generational Wealth With ',
-    heroTitleAccent: 'Institutional Precision',
+    printBlueprint: 'Mandate A4',
+    heroEyebrow: 'ZENITH WEALTH v4.0 · SWISS PRIVATE BANKING EDITORIAL & FASTAPI QUANT',
+    heroTitle: 'Architect & Preserve Generational Wealth With ',
+    heroTitleAccent: 'Swiss Precision',
     heroLead:
-      'Full-Stack Quantitative Private Banking platform: 200-path Monte Carlo FIRE engine, 40-portfolio Markowitz Frontier Studio, 4-regime Crisis Replay, Multi-Currency FX Hedging & Tax-Loss Harvesting Lab, and 30-Year Glidepath Drawdown.',
+      'Full-Stack Quantitative Private Banking monorepo: 200-path Monte Carlo FIRE, 40-portfolio Markowitz Frontier, 4-regime Crisis Replay, Multi-Currency FX & Tax-Loss Harvesting, and 25-Year Generational Estate Transfer & Family Trust Simulator.',
     ctaLaunchFire: 'Launch FIRE Simulator',
     ctaOptimize: '40-Point Markowitz Studio',
     kpiP50Real: 'Projected Median (Real)',
@@ -475,9 +478,9 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     bookingConfirmedTitle: 'VIP PRO Advisory Mandate Reserved',
     closeBtn: 'Close',
     footerTagline:
-      'Flagship v3.0 PRO Full-Stack Quantitative Private Banking Platform engineered by Truong Van Tinh · TVT Studio.',
+      'Flagship v4.0 Swiss Private Banking & Quantitative Estate Platform engineered by Truong Van Tinh · TVT Studio.',
     footerDisclaimer:
-      'Notice: Monte Carlo paths, Markowitz Frontier analytics, historical crisis replays, FX hedging, tax-loss harvesting, and 30-year glidepath projections are quantitative planning models and do not constitute guaranteed future returns.',
-    footerRights: 'Zenith Wealth v3.0 PRO · TVT Studio 2026',
+      'Notice: Monte Carlo paths, Markowitz Frontier analytics, historical crisis replays, FX hedging, tax-loss harvesting, 30-year glidepath, and generational family trust models are quantitative planning instruments and do not constitute guaranteed future returns.',
+    footerRights: 'Zenith Wealth v4.0 Private · TVT Studio 2026',
   },
 };

@@ -254,7 +254,7 @@ export default function TaxFxHedgingPanel({
                 ? 'ZENITH v3.0 · PHÒNG NGỪA TỶ GIÁ ĐA TIỀN TỆ · THU HOẠCH LỖ THUẾ & RÚT VỐN GLIDEPATH 30 NĂM'
                 : 'ZENITH v3.0 · MULTI-CURRENCY FX HEDGING · AUTOMATED TAX-LOSS HARVESTING · 30Y GLIDEPATH'}
             </p>
-            <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--zw-ink)] sm:text-3xl">
+            <h2 className="font-editorial mt-1.5 text-3xl font-semibold tracking-tight text-[var(--zw-ink)] sm:text-4xl">
               {locale === 'vi'
                 ? 'Phòng Thí Nghiệm Tỷ Giá HNW, Tax-Loss Harvesting & Hưu Trí Glidepath 30 Năm'
                 : 'HNW Multi-Currency FX Hedging, Tax-Loss Harvesting & 30-Year Glidepath Lab'}
@@ -620,8 +620,8 @@ export default function TaxFxHedgingPanel({
                   onClick={() => setTlhEnabled((prev) => !prev)}
                   className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono-tabular text-[11px] font-bold transition-colors ${
                     tlhEnabled
-                      ? 'border-[#10b981]/50 bg-[#10b981] text-[#070a0f]'
-                      : 'border-[var(--zw-border-strong)] bg-[var(--zw-surface-elevated)] text-[var(--zw-ink)] hover:border-[#10b981]'
+                      ? 'border-[var(--zw-forest)] bg-[var(--zw-forest)] text-[var(--zw-forest-ink)]'
+                      : 'border-[var(--zw-border-strong)] bg-[var(--zw-surface-elevated)] text-[var(--zw-ink)] hover:border-[var(--zw-forest)]'
                   }`}
                 >
                   <CheckIcon className="h-3.5 w-3.5" />
@@ -1183,16 +1183,16 @@ export default function TaxFxHedgingPanel({
                     cx={gpX(activeGpPoint.year)}
                     cy={gpY(activeGpPoint.p50CorpusRealVnd)}
                     r="4.8"
-                    fill="#10b981"
-                    stroke="#070a0f"
+                    fill="var(--zw-emerald)"
+                    stroke="var(--zw-svg-ring-stroke)"
                     strokeWidth="1.6"
                   />
                   <circle
                     cx={gpX(activeGpPoint.year)}
                     cy={gpY(activeGpPoint.p10CorpusRealVnd)}
                     r="3.8"
-                    fill="#f43f5e"
-                    stroke="#070a0f"
+                    fill="var(--zw-crimson)"
+                    stroke="var(--zw-svg-ring-stroke)"
                     strokeWidth="1.3"
                   />
                 </svg>

@@ -1,3 +1,3 @@
-"""Zenith Wealth v3.0 Quantitative Private Banking Backend."""
+"""Zenith Wealth v4.0 Quantitative Private Banking Backend."""
 
-__version__ = "3.0.0"
+__version__ = "4.0.0"

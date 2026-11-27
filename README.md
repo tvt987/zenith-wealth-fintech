@@ -1,8 +1,8 @@
-# Zenith Wealth v3.0 PRO — Full-Stack Quantitative Private Banking Platform
+# Zenith Wealth v4.0 — Swiss Private Banking Editorial & Full-Stack Quantitative Estate Monorepo
 
-Flagship **Full-Stack Quantitative Private Banking & Wealth Management Monorepo** combining a zero-latency **React 19 + TypeScript + Tailwind CSS v4** institutional terminal with a production **Python 3.12 FastAPI + NumPy** quantitative compute engine, multi-stage **Docker Compose** deployment, **OpenAPI 3.1** specification, and **Architecture Decision Records (ADRs)**.
+Flagship **Swiss Private Banking Editorial & Full-Stack Quantitative Wealth Monorepo** uniting a luminous **Swiss Alabaster Daylight** (`#F7F5F0` / `#0B3D2E` Forest Emerald / `#A67C2E` Burnished Gold) + optional **Dark Sovereign Vault** React 19 + TypeScript + Tailwind CSS v4 client portal with a production **Python 3.12 FastAPI + NumPy** quantitative engine, multi-stage **Docker Compose** stack, **OpenAPI 3.1** specification, and **Architecture Decision Records (ADRs)**.
 
-- **Live Web Terminal:** https://tvt987.github.io/zenith-wealth-fintech/
+- **Live Web Portal:** https://tvt987.github.io/zenith-wealth-fintech/
 - **Repository:** https://github.com/tvt987/zenith-wealth-fintech
 - **Architect:** Truong Van Tinh (`tinhkun102@gmail.com`)
 
@@ -12,12 +12,12 @@ Flagship **Full-Stack Quantitative Private Banking & Wealth Management Monorepo*
 
 ```mermaid
 flowchart LR
-    Client["Private Client Browser<br/>(Desktop 1440px / Mobile 390px)"]
-    Nginx["Nginx 1.27 Edge Gateway<br/>(CSP · Gzip · Immutable Assets · /api Proxy)"]
-    Web["React 19 + TypeScript Terminal<br/>(Vite Code-Split Chunks + Deterministic Engines)"]
-    API["Python 3.12 FastAPI + NumPy<br/>(/api/v1/wealth/* Quantitative Service)"]
+    Client["Private Client Browser<br/>(Swiss Alabaster Daylight / Dark Vault · 1440px & 390px)"]
+    Nginx["Nginx 1.27 Edge Gateway<br/>(Strict CSP · Gzip · Immutable Assets · /api Proxy)"]
+    Web["React 19 + TypeScript Editorial Portal<br/>(Vite Code-Split Chunks + Deterministic Quant Engines)"]
+    API["Python 3.12 FastAPI + NumPy<br/>(/api/v1/wealth/* 5-Engine Quantitative Service)"]
     PG["PostgreSQL 16<br/>(Client Mandates & Audit Ledger)"]
-    Redis["Redis 7<br/>(Frontier & Simulation Cache)"]
+    Redis["Redis 7<br/>(Frontier & Estate Simulation Cache)"]
 
     Client --> Nginx
     Nginx --> Web
@@ -28,20 +28,23 @@ flowchart LR
 
 ### Dual-Parity Quantitative Engines (TypeScript Edge + Python 3.12 FastAPI Server)
 
-1. **Deterministic 200-Path Monte Carlo FIRE Simulator** (`src/engines/wealthEngine.ts` · `POST /api/v1/wealth/monte-carlo`)
-   - Seeded Geometric Brownian Motion (`Mulberry32` client / `PCG64` server) with monthly DCA compounding, inflation discounting (`Real` vs `Nominal`), exact `P10 / P50 / P90` monotonicity, FIRE success probability, and interpolated fractional FIRE crossing year.
-2. **40-Portfolio Markowitz Efficient Frontier & Max-Sharpe Studio** (`src/engines/frontierEngine.ts` · `POST /api/v1/wealth/efficient-frontier`)
-   - Exact Euclidean probability simplex projection (Duchi et al., 2008) + FISTA accelerated projected gradient descent across 5 institutional asset classes (`VN30/VOO`, `QQQ/FPT`, `VGB/TCBF`, `SJC/XAU`, `MMF/TCB`), 1-click **Max Sharpe Tangency** (`0.78`) and **Global Min Variance** adoption.
-3. **Zero-Sum Auto-Rebalancer** (`src/engines/portfolio.ts` · `POST /api/v1/wealth/rebalance`)
-   - Cash-neutral `BUY / SELL / HOLD` execution tickets with exact integer VND rounding reconciliation strictly guaranteeing `sum(delta_vnd) === 0` and `totalBuy === totalSell`.
-4. **4-Regime Historical Crisis Stress-Test Replay** (`src/engines/stressTestEngine.ts` · lazy `CrisisReplayPanel`)
-   - 36-month drawdown & recovery replay across **2008 GFC**, **2020 COVID Shock**, **2022 VN-Index Bear (-33%)**, and **+400bps Inflation/Rate Spike** with Cash Buffer Resilience scoring (`0–100`).
-5. **Multi-Currency FX Hedging & Automated Tax-Loss Harvesting Lab (`v3.0`)** (`src/engines/taxFxEngine.ts` · lazy `TaxFxHedgingPanel` · `POST /api/v1/wealth/fx-tax-hedge`)
-   - Models Vietnam + Global HNW portfolios across **`VND`**, **`USD`**, **`EUR`**, and **`SJC/XAU Gold`** with interactive `-15%` to `+20%` FX/Gold shock sliders, **Forward Currency Hedge Ratio (`0%–100%`)** with carry cost (`bps`), covariance-based FX volatility & 95% VaR compression, and **Automated Wash-Sale-Safe Tax-Loss Harvesting** (30-day wash-sale lock enforcement, high-correlation ETF proxy swaps, net after-tax alpha in `bps` & `VND/USD`).
-6. **30-Year Glidepath Retirement Drawdown Simulator (`v3.0`)** (`src/engines/taxFxEngine.ts` · lazy `TaxFxHedgingPanel`)
-   - Models **Safe Withdrawal Rate (`3.0%–5.5%`)** across **Rising Equity Tent (`40% -> 70%`)**, **Descending Glidepath (`65% -> 30%`)**, and **Static 60/40** with a 30-year Sequence-of-Returns survival gauge and dual-layer corpus/glidepath SVG visualization.
-7. **Vietnam Statutory Tax/Fee Drag Optimizer, Multi-Goal Waterfall & MBBank VietQR**
-   - Circular `111/2013/TT-BTC` (`0.1%` securities transfer tax + `5.0%` dividend withholding PIT + TER compounding drag), chronological life-goal waterfall, lazy-loaded **A4 Private Wealth Mandate Preview (`BlueprintPrintModal`)**, and lazy-loaded **EMVCo NAPAS 247 MBBank VietQR Checkout (`VietQrCheckoutModal`)**.
+1. **Swiss Private Banking Editorial Daylight Design System (`v4.0`)** (`src/index.css` · `Header.tsx` · `FireSimulatorSection.tsx`)
+   - Default **Swiss Alabaster Paper** (`#F7F5F0`) with crisp `#FFFFFF` architectural cards, `#E5E0D5` hairline borders, Deep Private-Bank Forest Emerald (`#0B3D2E`) primary sovereign accent, Burnished Champagne Gold (`#A67C2E`) highlights, `Cormorant Garamond` editorial serif headlines, `Plus Jakarta Sans` UI, and `JetBrains Mono` tabular figures — paired with an instant **Dark Sovereign Vault** (`#080C0B`) navbar toggle.
+2. **Generational Wealth Transfer, Family Trust & Estate Liquidity Studio (`v4.0`)** (`src/engines/estateTransferEngine.ts` · lazy `EstateTransferStudio.tsx` · `POST /api/v1/wealth/estate-transfer`)
+   - Models multi-generational family wealth distribution across **2–4 heirs + 0–20% Philanthropic Endowment** (strict 100% integer normalization & wealth conservation), contrasting **Direct Liquidation** (transfer fees + illiquid forced-sale market impact) against a **Structured Family Holding / Trust Vehicle** over **10–30 years** with real inflation erosion, tax-deferred dividend reinvestment, and **Estate Liquidity Coverage Ratio (`SOVEREIGN` / `ADEQUATE` / `TIGHT` / `ILLIQUID_RISK`)**.
+   - Includes an interactive **SVG Multi-Heir Allocation Ring + 25-Year Real Purchasing Power Waterfall** and **1-Click Private Mandate Summary (`.md` UTF-8 BOM + A4 Print Dossier)**.
+3. **Deterministic 200-Path Monte Carlo FIRE Simulator** (`src/engines/wealthEngine.ts` · `POST /api/v1/wealth/monte-carlo`)
+   - Seeded Geometric Brownian Motion (`Mulberry32` client / `PCG64` server) with monthly DCA compounding, real/nominal inflation discounting, strict `P10 <= P50 <= P90` monotonicity, FIRE probability, and fractional FIRE crossing year.
+4. **40-Portfolio Markowitz Efficient Frontier & Max-Sharpe Studio** (`src/engines/frontierEngine.ts` · `POST /api/v1/wealth/efficient-frontier`)
+   - Exact Euclidean probability simplex projection (Duchi et al., 2008) + FISTA projected gradient descent across 5 asset classes (`VN30/VOO`, `QQQ/FPT`, `VGB/TCBF`, `SJC/XAU`, `MMF/TCB`), 1-click **Max Sharpe Tangency** (`0.78`) and **Global Min Variance** adoption.
+5. **Zero-Sum Auto-Rebalancer** (`src/engines/portfolio.ts` · `POST /api/v1/wealth/rebalance`)
+   - Cash-neutral `BUY / SELL / HOLD` execution tickets strictly guaranteeing `sum(delta_vnd) === 0` and `totalBuy === totalSell`.
+6. **4-Regime Historical Crisis Stress-Test Replay** (`src/engines/stressTestEngine.ts` · lazy `CrisisReplayPanel.tsx`)
+   - 36-month drawdown & recovery replay across **2008 GFC**, **2020 COVID Shock**, **2022 VN-Index Bear (-33%)**, and **+400bps Rate Spike** with Cash Buffer Resilience scoring (`0–100`).
+7. **Multi-Currency FX Hedging, Automated Tax-Loss Harvesting & 30-Year Glidepath Lab** (`src/engines/taxFxEngine.ts` · lazy `TaxFxHedgingPanel.tsx` · `POST /api/v1/wealth/fx-tax-hedge`)
+   - `VND / USD / EUR / SJC Gold` FX shock & forward hedge simulation, 30-day wash-sale-safe TLH swap engine, and 30-year Rising Tent / Descending / 60-40 retirement drawdown survival gauge.
+8. **Vietnam Statutory Tax Drag Optimizer, Multi-Goal Waterfall & MBBank VietQR**
+   - Circular `111/2013/TT-BTC` (`0.1%` transfer tax + `5.0%` dividend PIT + TER drag), chronological life-goal waterfall, lazy **A4 Private Mandate (`BlueprintPrintModal`)**, and lazy **EMVCo NAPAS 247 MBBank VietQR Checkout (`VietQrCheckoutModal`)**.
 
 ---
 
@@ -51,12 +54,14 @@ flowchart LR
 zenith-wealth-fintech/
 ├── src/
 │   ├── components/
-│   │   ├── FireSimulatorSection.tsx      # Hero KPIs + 200-path Monte Carlo Fan-Chart
-│   │   ├── PortfolioOptimizerSection.tsx # 40-pt Markowitz Frontier + Auto-Rebalancer
-│   │   ├── TaxAndGoalsSection.tsx        # Vietnam Tax/TER Drag + Multi-Goal Waterfall
+│   │   ├── Header.tsx                    # Swiss Private Bank Dual-Tier Masthead & Dark Vault Toggle
+│   │   ├── FireSimulatorSection.tsx      # Editorial Hero + Consolidated AUM + Monte Carlo Fan-Chart
+│   │   ├── PortfolioOptimizerSection.tsx # 40-pt Markowitz Frontier + Zero-Sum Auto-Rebalancer
+│   │   ├── TaxAndGoalsSection.tsx        # Vietnam Statutory Tax Drag + Multi-Goal Waterfall
+│   │   ├── EstateTransferStudio.tsx      # [Lazy] Generational Estate, Family Trust & Liquidity Studio
 │   │   ├── TaxFxHedgingPanel.tsx         # [Lazy] Multi-Currency FX, TLH & 30Y Glidepath
 │   │   ├── CrisisReplayPanel.tsx         # [Lazy] 4-Regime Historical Crisis Replay
-│   │   ├── BlueprintPrintModal.tsx       # [Lazy] A4 Private Wealth Mandate Preview & Print
+│   │   ├── BlueprintPrintModal.tsx       # [Lazy] A4 Private Wealth & Family Estate Mandate Preview
 │   │   └── VietQrCheckoutModal.tsx       # [Lazy] EMVCo MBBank VietQR Onboarding (isolates qrcode)
 │   └── engines/
 │       ├── wealthEngine.ts               # Deterministic Mulberry32 GBM Monte Carlo
@@ -65,17 +70,19 @@ zenith-wealth-fintech/
 │       ├── stressTestEngine.ts           # 4-Regime Crisis Drawdown & Liquidity Runway
 │       ├── taxGoalsEngine.ts             # Vietnam Statutory Tax Drag & Life Goals
 │       ├── taxFxEngine.ts                # Multi-Currency FX Hedge, TLH & 30Y Glidepath
+│       ├── estateTransferEngine.ts       # Generational Estate Transfer, Family Trust & Mandate Export
 │       ├── wealth.test.ts                # 45 core quantitative Vitest tests
-│       └── taxFxEngine.test.ts           # 20 FX, TLH & Glidepath Vitest tests
+│       ├── taxFxEngine.test.ts           # 20 FX, TLH & Glidepath Vitest tests
+│       └── estateTransferEngine.test.ts  # 24 Estate Transfer & Trust Vitest tests
 ├── backend/
 │   ├── zenith_api/
-│   │   ├── main.py                       # FastAPI v3.0 app + security headers + CORS
-│   │   └── quant_wealth.py               # NumPy Monte Carlo, FISTA MPT, Rebalance & FX/TLH
-│   ├── tests/test_wealth_api.py          # 21 Pytest + FastAPI TestClient invariant tests
+│   │   ├── main.py                       # FastAPI v4.0 app + security headers + CORS
+│   │   └── quant_wealth.py               # 5 Quantitative Engines (Monte Carlo, MPT, Rebalance, FX/TLH, Estate Trust)
+│   ├── tests/test_wealth_api.py          # 33 Pytest + FastAPI TestClient invariant tests
 │   ├── Dockerfile                        # Hardened Python 3.12 non-root runtime
 │   └── requirements.txt
 ├── docs/
-│   ├── openapi.yaml                      # OpenAPI 3.1.0 Contract matching FastAPI routes
+│   ├── openapi.yaml                      # OpenAPI 3.1.0 Contract matching all 6 FastAPI endpoints
 │   ├── ADR-001-Deterministic-MonteCarlo-MPT-Engine.md
 │   └── ADR-002-Vietnam-Tax-FX-Hedging-Model.md
 ├── Dockerfile                            # Multi-stage Node 22 -> Nginx 1.27 frontend build
@@ -92,9 +99,9 @@ zenith-wealth-fintech/
 
 ```bash
 docker compose up --build -d
-# Web Terminal + Reverse Proxy: http://localhost:8080
-# FastAPI Swagger UI:           http://localhost:8000/docs
-# FastAPI Health Check:         http://localhost:8000/health
+# Web Portal + Reverse Proxy: http://localhost:8080
+# FastAPI Swagger UI:         http://localhost:8000/docs
+# FastAPI Health Check:       http://localhost:8000/health
 ```
 
 ### 2. Local Development (Frontend + Python FastAPI Backend)
@@ -102,13 +109,13 @@ docker compose up --build -d
 ```bash
 # Frontend (Node 22+)
 npm ci
-npm test                 # 65 Vitest unit tests
+npm test                 # 89 Vitest unit tests
 npm run dev              # http://localhost:5173
 npm run build            # Type-check & code-split Vite production bundle
 
 # Backend (Python 3.12+)
 pip install -r backend/requirements.txt
-python -m pytest backend/tests   # 21 Pytest + FastAPI TestClient tests
+python -m pytest backend/tests   # 33 Pytest + FastAPI TestClient tests
 uvicorn zenith_api.main:app --app-dir backend --reload --port 8000
 ```
 
@@ -116,6 +123,10 @@ uvicorn zenith_api.main:app --app-dir backend --reload --port 8000
 
 ```bash
 curl -s http://localhost:8000/health
+
+curl -s -X POST http://localhost:8000/api/v1/wealth/estate-transfer \
+  -H "Content-Type: application/json" \
+  -d '{"estate_aum_vnd":21400000000,"heirs_count":3,"philanthropy_pct":10,"horizon_years":25,"liquidity_reserve_pct":15}'
 
 curl -s -X POST http://localhost:8000/api/v1/wealth/monte-carlo \
   -H "Content-Type: application/json" \
@@ -128,15 +139,15 @@ curl -s -X POST http://localhost:8000/api/v1/wealth/fx-tax-hedge \
 
 ---
 
-## Verification & Bundle Split Benchmarks
+## Verification & Bundle Split Benchmarks (v4.0)
 
 | Quality Gate | Metric / Result | Status |
 | :--- | :--- | :---: |
-| **Frontend Unit Tests (Vitest)** | **65 / 65 passed** (`wealth.test.ts`: 45 + `taxFxEngine.test.ts`: 20) | PASS |
-| **Backend Integration Tests (Pytest)** | **21 / 21 passed** (`FastAPI TestClient` across all 5 endpoints + math invariants) | PASS |
-| **TypeScript + Vite Production Build** | `0` errors · `index` entry `123.16 kB` (`30.46 kB` gzip) · `react` `223.16 kB` · `engines` `42.68 kB` | PASS |
-| **Lazy Code-Split Chunks** | `BlueprintPrintModal` `12.08 kB` · `CrisisReplayPanel` `18.44 kB` · `TaxFxHedgingPanel` `33.27 kB` · `VietQrCheckoutModal` `35.05 kB` | PASS |
-| **Playwright E2E (`1440x900`)** | `0` console errors · `0` page errors · `0` failed requests · `0px` horizontal overflow | PASS |
+| **Frontend Unit Tests (Vitest)** | **89 / 89 passed** (`wealth.test.ts`: 45 + `taxFxEngine.test.ts`: 20 + `estateTransferEngine.test.ts`: 24) | PASS |
+| **Backend Integration Tests (Pytest)** | **33 / 33 passed** (`FastAPI TestClient` across all 6 endpoints + mathematical invariants) | PASS |
+| **TypeScript + Vite Production Build** | `0` errors · `index` entry `110.52 kB` (`24.42 kB` gzip, `< 125 kB`) · `react` `223.16 kB` · `engines` `55.29 kB` · `i18n` `18.98 kB` | PASS |
+| **Lazy Code-Split Chunks** | `BlueprintPrintModal` `13.96 kB` · `CrisisReplayPanel` `18.57 kB` · `TaxFxHedgingPanel` `33.41 kB` · `VietQrCheckoutModal` `35.11 kB` · `EstateTransferStudio` `35.45 kB` | PASS |
+| **Playwright E2E (`1440x900`)** | `0` console errors · `0` page errors · `0` failed requests · `0px` overflow · `#F7F5F0` Swiss Alabaster default & Dark Vault roundtrip verified | PASS |
 | **Playwright E2E (`390x844`)** | `0` console errors · `0` page errors · `0` failed requests · `0px` horizontal overflow | PASS |
 | **Security & Hygiene Audit** | Strict CSP + `Referrer-Policy` intact · `0` `dangerouslySetInnerHTML`/`innerHTML`/`eval` · `0` UI emojis · `0` custom cursors | PASS |
 

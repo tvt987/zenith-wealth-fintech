@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: Zenith Wealth Quantitative Private Banking API
-  version: 3.0.0
-  summary: Institutional Python 3.12 FastAPI Quantitative Wealth Engine
+  version: 4.0.0
+  summary: Institutional Python 3.12 FastAPI Quantitative Wealth & Generational Estate Engine
   description: >
-    Production quantitative private banking backend powering Zenith Wealth v3.0:
+    Production quantitative private banking backend powering Zenith Wealth v4.0:
     seeded 200-path inflation-adjusted Monte Carlo FIRE trajectories, 40-point
     Markowitz Efficient Frontier & Max-Sharpe Tangency optimization, cash-neutral
-    zero-sum Auto-Rebalancing, and Multi-Currency FX Hedging & Wash-Sale-Safe
-    Tax-Loss Harvesting.
+    zero-sum Auto-Rebalancing, Multi-Currency FX Hedging & Wash-Sale-Safe
+    Tax-Loss Harvesting, and Generational Estate Transfer & Family Trust simulation.
   contact:
     name: Truong Van Tinh — Solution Architect
     email: tinhkun102@gmail.com
@@ -33,7 +33,7 @@ paths:
       operationId: healthCheck
       responses:
         '200':
-          description: Service is healthy and all 4 quantitative engines are loaded
+          description: Service is healthy and all 5 quantitative engines are loaded
           content:
             application/json:
               schema:
@@ -48,7 +48,7 @@ paths:
                     example: zenith-wealth-api
                   version:
                     type: string
-                    example: 3.0.0
+                    example: 4.0.0
                   timestamp_utc:
                     type: string
                     format: date-time
@@ -138,6 +138,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FxTaxHedgeResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/v1/wealth/estate-transfer:
+    post:
+      tags: [Quantitative Wealth]
+      summary: Simulate Generational Wealth Transfer, Family Trust & Estate Liquidity Coverage
+      operationId: computeEstateTransfer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstateTransferRequest'
+      responses:
+        '200':
+          description: Multi-heir & philanthropy distribution, Direct Liquidation vs Family Trust fee savings, inflation-adjusted real purchasing power trajectories, and estate liquidity coverage ratio
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstateTransferResponse'
         '422':
           $ref: '#/components/responses/ValidationError'
 
@@ -505,3 +526,130 @@ components:
         tax_lots:
           type: array
           items: { type: object }
+
+    EstateTransferRequest:
+      type: object
+      properties:
+        estate_aum_vnd: { type: integer, minimum: 1000000000, default: 21400000000 }
+        heirs_count: { type: integer, minimum: 2, maximum: 4, default: 3 }
+        heir_shares_pct:
+          anyOf:
+            - type: array
+              items: { type: number, minimum: 0 }
+            - type: 'null'
+        philanthropy_pct: { type: number, minimum: 0, maximum: 20, default: 10.0 }
+        horizon_years: { type: integer, minimum: 10, maximum: 30, default: 25 }
+        annual_return_pct: { type: number, minimum: 4, maximum: 15, default: 9.4 }
+        dividend_yield_pct: { type: number, minimum: 0, maximum: 6, default: 2.8 }
+        annual_inflation_pct: { type: number, minimum: 0, maximum: 10, default: 3.8 }
+        liquidity_reserve_pct: { type: number, minimum: 5, maximum: 35, default: 15.0 }
+        direct_transfer_fee_pct: { type: number, minimum: 0.5, maximum: 15, default: 6.5 }
+        market_impact_slippage_pct: { type: number, minimum: 0, maximum: 10, default: 3.2 }
+        trust_setup_fee_pct: { type: number, minimum: 0.1, maximum: 4, default: 1.2 }
+        trust_annual_admin_bps: { type: integer, minimum: 10, maximum: 200, default: 45 }
+        annual_distribution_rate_pct: { type: number, minimum: 0, maximum: 5, default: 2.0 }
+
+    HeirAllocationResult:
+      type: object
+      required:
+        - index
+        - id
+        - label
+        - share_pct
+        - initial_allocation_vnd
+        - direct_final_real_vnd
+        - trust_final_real_vnd
+        - trust_advantage_real_vnd
+        - annual_real_stipend_vnd
+      properties:
+        index: { type: integer }
+        id: { type: string }
+        label: { type: string }
+        share_pct: { type: number }
+        initial_allocation_vnd: { type: integer }
+        direct_final_real_vnd: { type: integer }
+        trust_final_real_vnd: { type: integer }
+        trust_advantage_real_vnd: { type: integer }
+        annual_real_stipend_vnd: { type: integer }
+
+    EstateYearlyPoint:
+      type: object
+      required:
+        - year
+        - calendar_year
+        - direct_nominal_vnd
+        - direct_real_vnd
+        - trust_nominal_vnd
+        - trust_real_vnd
+        - real_advantage_vnd
+        - inflation_erosion_vnd
+        - cumulative_trust_distributions_real_vnd
+      properties:
+        year: { type: integer }
+        calendar_year: { type: integer }
+        direct_nominal_vnd: { type: integer }
+        direct_real_vnd: { type: integer }
+        trust_nominal_vnd: { type: integer }
+        trust_real_vnd: { type: integer }
+        real_advantage_vnd: { type: integer }
+        inflation_erosion_vnd: { type: integer }
+        cumulative_trust_distributions_real_vnd: { type: integer }
+
+    EstateTransferResponse:
+      type: object
+      required:
+        - estate_aum_vnd
+        - heirs_count
+        - horizon_years
+        - normalized_heir_shares_pct
+        - normalized_philanthropy_pct
+        - heirs
+        - philanthropy
+        - upfront_fee_savings_vnd
+        - final_direct_real_vnd
+        - final_trust_real_vnd
+        - net_real_wealth_preserved_vnd
+        - liquidity_coverage_ratio
+        - liquidity_grade
+        - series
+      properties:
+        estate_aum_vnd: { type: integer }
+        heirs_count: { type: integer }
+        horizon_years: { type: integer }
+        normalized_heir_shares_pct:
+          type: array
+          items: { type: number }
+        normalized_philanthropy_pct: { type: number }
+        heirs:
+          type: array
+          items:
+            $ref: '#/components/schemas/HeirAllocationResult'
+        philanthropy: { type: object }
+        direct_transfer_fee_vnd: { type: integer }
+        direct_market_impact_vnd: { type: integer }
+        direct_upfront_friction_vnd: { type: integer }
+        trust_setup_fee_vnd: { type: integer }
+        upfront_fee_savings_vnd: { type: integer }
+        direct_start_corpus_vnd: { type: integer }
+        trust_start_corpus_vnd: { type: integer }
+        final_direct_nominal_vnd: { type: integer }
+        final_direct_real_vnd: { type: integer }
+        final_trust_nominal_vnd: { type: integer }
+        final_trust_real_vnd: { type: integer }
+        net_real_wealth_preserved_vnd: { type: integer }
+        net_real_wealth_uplift_pct: { type: number }
+        total_inflation_erosion_vnd: { type: integer }
+        cumulative_trust_distributions_real_vnd: { type: integer }
+        immediate_liquidity_reserve_vnd: { type: integer }
+        required_transition_liquidity_vnd: { type: integer }
+        liquidity_coverage_ratio: { type: number }
+        liquidity_grade:
+          type: string
+          enum: [SOVEREIGN, ADEQUATE, TIGHT, ILLIQUID_RISK]
+        blended_gross_return_pct: { type: number }
+        direct_net_nominal_return_pct: { type: number }
+        trust_net_nominal_return_pct: { type: number }
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstateYearlyPoint'

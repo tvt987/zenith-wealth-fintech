@@ -80,7 +80,7 @@ export function PortfolioOptimizerSection({
             <p className="font-mono-tabular text-[11px] font-semibold tracking-[0.16em] text-[var(--zw-gold)]">
               {t.portfolioTag}
             </p>
-            <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--zw-ink)] sm:text-3xl">
+            <h2 className="font-editorial mt-1.5 text-3xl font-semibold tracking-tight text-[var(--zw-ink)] sm:text-4xl">
               {t.portfolioTitle}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--zw-ink-muted)]">
@@ -315,7 +315,7 @@ export function PortfolioOptimizerSection({
                 type="button"
                 data-testid="execute-rebalance-btn"
                 onClick={onExecuteRebalance}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#10b981] px-3.5 py-2 text-xs font-bold text-[#070a0f] transition-colors hover:bg-[#34d399]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--zw-forest)] px-3.5 py-2 text-xs font-bold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)]"
               >
                 <CheckIcon className="h-3.5 w-3.5" />
                 <span>{t.rebalanceExecuteBtn}</span>

@@ -141,8 +141,8 @@ export function MonteCarloFanChart({
           <span
             className={`mt-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold ${
               isActiveFireMet
-                ? 'bg-[#10b981]/15 text-[#10b981]'
-                : 'bg-[#d4a853]/15 text-[#d4a853]'
+                ? 'bg-[var(--zw-emerald)]/12 text-[var(--zw-emerald)]'
+                : 'bg-[var(--zw-gold-soft)] text-[var(--zw-gold)]'
             }`}
           >
             {isActiveFireMet ? t.fireAchievedBadge : t.fireAccumulatingBadge}
@@ -151,37 +151,37 @@ export function MonteCarloFanChart({
 
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--zw-ink-muted)]">
-            <span className="h-2 w-2 rounded-full bg-[#10b981]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-emerald)]" />
             <span className="truncate">P90 (Bull)</span>
           </div>
-          <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[#10b981]">
+          <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[var(--zw-emerald)]">
             {formatCompactCurrency(activeP90Val, currency, locale)}
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--zw-ink-muted)]">
-            <span className="h-2 w-2 rounded-full bg-[#06b6d4]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-cyan)]" />
             <span className="truncate">P50 (Median)</span>
           </div>
-          <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[#06b6d4]">
+          <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[var(--zw-cyan)]">
             {formatCompactCurrency(activeP50Val, currency, locale)}
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--zw-ink-muted)]">
-            <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-amber)]" />
             <span className="truncate">P10 (Bear)</span>
           </div>
-          <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[#f59e0b]">
+          <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[var(--zw-amber)]">
             {formatCompactCurrency(activeP10Val, currency, locale)}
           </div>
         </div>
 
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--zw-ink-muted)]">
-            <span className="h-2 w-2 rounded-full bg-[#d4a853]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-gold)]" />
             <span className="truncate">{t.legendFireTarget}</span>
           </div>
           <div className="mt-0.5 truncate font-mono-tabular text-sm font-bold text-[var(--zw-gold)]">
@@ -294,36 +294,36 @@ export function MonteCarloFanChart({
           <path
             d={firePath}
             fill="none"
-            stroke="#d4a853"
+            stroke="var(--zw-gold)"
             strokeWidth="2"
             strokeDasharray="6 4"
           />
 
           {/* Percentile Trajectories */}
-          <path d={p10Path} fill="none" stroke="#f59e0b" strokeWidth="1.9" strokeLinecap="round" />
-          <path d={p90Path} fill="none" stroke="#10b981" strokeWidth="2.1" strokeLinecap="round" />
-          <path d={p50Path} fill="none" stroke="#06b6d4" strokeWidth="2.9" strokeLinecap="round" />
+          <path d={p10Path} fill="none" stroke="var(--zw-amber)" strokeWidth="1.9" strokeLinecap="round" />
+          <path d={p90Path} fill="none" stroke="var(--zw-emerald)" strokeWidth="2.1" strokeLinecap="round" />
+          <path d={p50Path} fill="none" stroke="var(--zw-cyan)" strokeWidth="2.9" strokeLinecap="round" />
 
           {/* Exact FIRE Crossing Milestone Pin */}
           {fireCrossX !== null && fireCrossY !== null && (
             <g>
-              <circle cx={fireCrossX} cy={fireCrossY} r="7.5" fill="#d4a853" fillOpacity="0.22" />
-              <circle cx={fireCrossX} cy={fireCrossY} r="4" fill="#d4a853" stroke="#070a0f" strokeWidth="1.5" />
+              <circle cx={fireCrossX} cy={fireCrossY} r="7.5" fill="var(--zw-gold)" fillOpacity="0.22" />
+              <circle cx={fireCrossX} cy={fireCrossY} r="4" fill="var(--zw-gold)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="1.5" />
               <rect
                 x={Math.min(PAD.left + PLOT_W - 96, Math.max(PAD.left + 4, fireCrossX - 44))}
                 y={Math.max(PAD.top + 4, fireCrossY - 28)}
                 width="92"
                 height="18"
                 rx="4"
-                fill="#0c111b"
-                stroke="#d4a853"
+                fill="var(--zw-svg-badge-bg)"
+                stroke="var(--zw-gold)"
                 strokeWidth="1"
               />
               <text
                 x={Math.min(PAD.left + PLOT_W - 50, Math.max(PAD.left + 50, fireCrossX + 2))}
                 y={Math.max(PAD.top + 16, fireCrossY - 16)}
                 textAnchor="middle"
-                className="fill-[#d4a853] font-mono-tabular text-[9.5px] font-semibold"
+                className="fill-[var(--zw-gold)] font-mono-tabular text-[9.5px] font-semibold"
               >
                 {`FIRE · Y${simulation.fireYearP50}`}
               </text>
@@ -336,15 +336,15 @@ export function MonteCarloFanChart({
             y1={PAD.top}
             x2={activeX}
             y2={PAD.top + PLOT_H}
-            stroke="#d4a853"
+            stroke="var(--zw-gold)"
             strokeOpacity="0.65"
             strokeWidth="1.2"
             strokeDasharray="3 3"
           />
 
-          <circle cx={activeX} cy={yScale(activeP90Val)} r="4.5" fill="#10b981" stroke="#070a0f" strokeWidth="1.5" />
-          <circle cx={activeX} cy={yScale(activeP50Val)} r="5.5" fill="#06b6d4" stroke="#070a0f" strokeWidth="1.8" />
-          <circle cx={activeX} cy={yScale(activeP10Val)} r="4.5" fill="#f59e0b" stroke="#070a0f" strokeWidth="1.5" />
+          <circle cx={activeX} cy={yScale(activeP90Val)} r="4.5" fill="var(--zw-emerald)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="1.5" />
+          <circle cx={activeX} cy={yScale(activeP50Val)} r="5.5" fill="var(--zw-cyan)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="1.8" />
+          <circle cx={activeX} cy={yScale(activeP10Val)} r="4.5" fill="var(--zw-amber)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="1.5" />
         </svg>
       </div>
 
@@ -352,19 +352,19 @@ export function MonteCarloFanChart({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[var(--zw-ink-muted)]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#10b981]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-emerald)]" />
             {t.legendP90}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#06b6d4]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-cyan)]" />
             {t.legendP50}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#f59e0b]" />
+            <span className="h-2 w-2 rounded-full bg-[var(--zw-amber)]" />
             {t.legendP10}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3.5 border-t-2 border-dashed border-[#d4a853]" />
+            <span className="h-0.5 w-3.5 border-t-2 border-dashed border-[var(--zw-gold)]" />
             {t.legendFireTarget}
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -391,7 +391,7 @@ export function MonteCarloFanChart({
             aria-label="Inspect simulation year"
             className="zw-slider"
             style={{
-              background: `linear-gradient(to right, #d4a853 ${(clampedActiveYear / Math.max(1, maxYear)) * 100}%, rgba(148,163,184,0.22) ${(clampedActiveYear / Math.max(1, maxYear)) * 100}%)`,
+              background: `linear-gradient(to right, var(--zw-forest) ${(clampedActiveYear / Math.max(1, maxYear)) * 100}%, var(--zw-border) ${(clampedActiveYear / Math.max(1, maxYear)) * 100}%)`,
             }}
           />
         </div>

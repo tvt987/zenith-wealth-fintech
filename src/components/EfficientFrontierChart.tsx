@@ -107,7 +107,7 @@ export function EfficientFrontierChart({
               {`σ ${(hovered ? hovered.vol : currentMetrics.volatilityPct).toFixed(2)}%`}
             </span>
             <span className="text-[var(--zw-ink-muted)]">·</span>
-            <span className="font-mono-tabular font-bold text-[#10b981]">
+            <span className="font-mono-tabular font-bold text-[var(--zw-emerald)]">
               {`Sharpe ${(hovered ? hovered.sharpe : currentMetrics.sharpeRatio).toFixed(2)}`}
             </span>
           </div>
@@ -119,12 +119,12 @@ export function EfficientFrontierChart({
                 : `Frontier Efficiency: ${efficiencyGap.efficiencyScorePct}%`}
             </span>
             {efficiencyGap.isOptimalSharpe ? (
-              <span className="inline-flex items-center gap-1 rounded bg-[#10b981]/15 px-1.5 py-0.5 font-semibold text-[#10b981]">
+              <span className="inline-flex items-center gap-1 rounded bg-[var(--zw-emerald)]/12 px-1.5 py-0.5 font-semibold text-[var(--zw-emerald)]">
                 <CheckIcon className="h-2.5 w-2.5" />
                 {t.frontierOptimalBadge}
               </span>
             ) : (
-              <span className="text-[#06b6d4]">
+              <span className="text-[var(--zw-cyan)]">
                 {locale === 'vi'
                   ? `+${efficiencyGap.sharpeGain.toFixed(2)} Sharpe tiềm năng`
                   : `+${efficiencyGap.sharpeGain.toFixed(2)} Sharpe uplift available`}
@@ -138,7 +138,7 @@ export function EfficientFrontierChart({
             type="button"
             data-testid="adopt-min-variance-btn"
             onClick={() => onAdoptWeights(frontier.minVariance.weights, t.frontierMinVol)}
-            className="cursor-pointer rounded-lg border border-[#8b5cf6]/45 bg-[#8b5cf6]/12 px-2.5 py-1.5 font-mono-tabular text-[11px] font-semibold text-[#a78bfa] transition-colors hover:bg-[#8b5cf6] hover:text-white"
+            className="cursor-pointer rounded-lg border border-[var(--zw-violet)]/45 bg-[var(--zw-violet)]/10 px-2.5 py-1.5 font-mono-tabular text-[11px] font-semibold text-[var(--zw-violet)] transition-colors hover:bg-[var(--zw-violet)] hover:text-white"
           >
             {t.frontierMinVarBtn}
           </button>
@@ -147,7 +147,7 @@ export function EfficientFrontierChart({
             type="button"
             data-testid="optimize-max-sharpe-btn"
             onClick={() => onAdoptWeights(frontier.maxSharpe.weights, t.frontierMaxSharpe)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#10b981] px-3 py-1.5 font-mono-tabular text-[11px] font-bold text-[#070a0f] transition-colors hover:bg-[#34d399]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--zw-forest)] px-3 py-1.5 font-mono-tabular text-[11px] font-bold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)]"
           >
             <SparklesIcon className="h-3.5 w-3.5" />
             <span>
@@ -367,23 +367,23 @@ export function EfficientFrontierChart({
             onMouseEnter={() => handlePointHover(frontier.minVariance, t.frontierMinVol)}
             onClick={() => onAdoptWeights(frontier.minVariance.weights, t.frontierMinVol)}
           >
-            <circle cx={minVarX} cy={minVarY} r="9" fill="#8b5cf6" fillOpacity="0.22" />
-            <circle cx={minVarX} cy={minVarY} r="5" fill="#8b5cf6" stroke="#070a0f" strokeWidth="1.5" />
+            <circle cx={minVarX} cy={minVarY} r="9" fill="var(--zw-violet)" fillOpacity="0.20" />
+            <circle cx={minVarX} cy={minVarY} r="5" fill="var(--zw-violet)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="1.5" />
             <rect
               x={minVarX - 2}
               y={minVarY - 27}
               width="56"
               height="15"
               rx="3"
-              fill="#0c111b"
-              stroke="#8b5cf6"
+              fill="var(--zw-svg-badge-bg)"
+              stroke="var(--zw-violet)"
               strokeWidth="0.9"
             />
             <text
               x={minVarX + 26}
               y={minVarY - 17}
               textAnchor="middle"
-              className="fill-[#c4b5fd] font-mono-tabular text-[8px] font-bold"
+              className="fill-[var(--zw-violet)] font-mono-tabular text-[8px] font-bold"
             >
               MIN VAR
             </text>
@@ -396,23 +396,23 @@ export function EfficientFrontierChart({
             onMouseEnter={() => handlePointHover(frontier.maxSharpe, t.frontierMaxSharpe)}
             onClick={() => onAdoptWeights(frontier.maxSharpe.weights, t.frontierMaxSharpe)}
           >
-            <circle cx={tangencyX} cy={tangencyY} r="10.5" fill="#10b981" fillOpacity="0.24" />
-            <circle cx={tangencyX} cy={tangencyY} r="5.4" fill="#10b981" stroke="#070a0f" strokeWidth="1.6" />
+            <circle cx={tangencyX} cy={tangencyY} r="10.5" fill="var(--zw-emerald)" fillOpacity="0.22" />
+            <circle cx={tangencyX} cy={tangencyY} r="5.4" fill="var(--zw-emerald)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="1.6" />
             <rect
               x={Math.max(PAD.left + 4, tangencyX - 38)}
               y={Math.max(PAD.top + 2, tangencyY - 26)}
               width="76"
               height="16"
               rx="3.5"
-              fill="#0c111b"
-              stroke="#10b981"
+              fill="var(--zw-svg-badge-bg)"
+              stroke="var(--zw-emerald)"
               strokeWidth="1"
             />
             <text
               x={Math.max(PAD.left + 42, tangencyX)}
               y={Math.max(PAD.top + 12.5, tangencyY - 15.5)}
               textAnchor="middle"
-              className="fill-[#34d399] font-mono-tabular text-[8.5px] font-bold"
+              className="fill-[var(--zw-emerald)] font-mono-tabular text-[8.5px] font-bold"
             >
               MAX SHARPE
             </text>
@@ -425,8 +425,8 @@ export function EfficientFrontierChart({
               y1={userY}
               x2={userX}
               y2={userY}
-              stroke="#d4a853"
-              strokeOpacity="0.4"
+              stroke="var(--zw-gold)"
+              strokeOpacity="0.45"
               strokeDasharray="2 3"
             />
             <line
@@ -434,12 +434,12 @@ export function EfficientFrontierChart({
               y1={userY}
               x2={userX}
               y2={PAD.top + PLOT_H}
-              stroke="#d4a853"
-              strokeOpacity="0.4"
+              stroke="var(--zw-gold)"
+              strokeOpacity="0.45"
               strokeDasharray="2 3"
             />
-            <circle cx={userX} cy={userY} r="11.5" fill="#d4a853" fillOpacity="0.22" />
-            <circle cx={userX} cy={userY} r="5.8" fill="#d4a853" stroke="#070a0f" strokeWidth="2" />
+            <circle cx={userX} cy={userY} r="11.5" fill="var(--zw-gold)" fillOpacity="0.22" />
+            <circle cx={userX} cy={userY} r="5.8" fill="var(--zw-gold)" stroke="var(--zw-svg-ring-stroke)" strokeWidth="2" />
           </g>
         </svg>
       </div>

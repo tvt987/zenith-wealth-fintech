@@ -478,3 +478,95 @@ export interface GlidepathSimulationResult {
   p10DepletionYear: number | null;
   series: GlidepathYearlyPoint[];
 }
+
+/* ============================================================================
+ * Zenith Wealth v4.0 — Generational Wealth Transfer, Family Trust &
+ * Estate Liquidity Simulator Types
+ * ============================================================================ */
+
+export type EstateHeirCount = 2 | 3 | 4;
+
+export type EstateLiquidityGrade = 'SOVEREIGN' | 'ADEQUATE' | 'TIGHT' | 'ILLIQUID_RISK';
+
+export interface EstateTransferInput {
+  estateAumVnd: number;
+  heirsCount: EstateHeirCount;
+  heirSharesPct: number[];
+  philanthropyPct: number; // 0% to 20%
+  horizonYears: number; // 10 to 30
+  annualReturnPct: number; // 4% to 15%
+  dividendYieldPct: number; // 0% to 6%
+  annualInflationPct: number; // 1.5% to 8%
+  liquidityReservePct: number; // 5% to 35%
+  directTransferFeePct: number; // 1% to 15%
+  marketImpactSlippagePct: number; // 0.5% to 10%
+  trustSetupFeePct: number; // 0.2% to 3%
+  trustAnnualAdminBps: number; // 15 to 150 bps
+  annualDistributionRatePct: number; // 0% to 5%
+}
+
+export interface EstateHeirAllocation {
+  index: number;
+  id: string;
+  label: LocalizedText;
+  sharePct: number;
+  color: string;
+  initialAllocationVnd: number;
+  directFinalRealVnd: number;
+  trustFinalRealVnd: number;
+  trustAdvantageRealVnd: number;
+  annualRealStipendVnd: number;
+}
+
+export interface PhilanthropyEndowmentResult {
+  sharePct: number;
+  color: string;
+  initialAllocationVnd: number;
+  directFinalRealVnd: number;
+  trustFinalRealVnd: number;
+  trustAdvantageRealVnd: number;
+  annualRealGrantVnd: number;
+}
+
+export interface EstateYearlyPoint {
+  year: number;
+  calendarYear: number;
+  directNominalVnd: number;
+  directRealVnd: number;
+  trustNominalVnd: number;
+  trustRealVnd: number;
+  realAdvantageVnd: number;
+  inflationErosionVnd: number;
+  cumulativeTrustDistributionsRealVnd: number;
+}
+
+export interface EstateTransferResult {
+  input: EstateTransferInput;
+  normalizedHeirSharesPct: number[];
+  normalizedPhilanthropyPct: number;
+  heirs: EstateHeirAllocation[];
+  philanthropy: PhilanthropyEndowmentResult;
+  directTransferFeeVnd: number;
+  directMarketImpactVnd: number;
+  directUpfrontFrictionVnd: number;
+  trustSetupFeeVnd: number;
+  upfrontFeeSavingsVnd: number;
+  directStartCorpusVnd: number;
+  trustStartCorpusVnd: number;
+  finalDirectNominalVnd: number;
+  finalDirectRealVnd: number;
+  finalTrustNominalVnd: number;
+  finalTrustRealVnd: number;
+  netRealWealthPreservedVnd: number;
+  netRealWealthUpliftPct: number;
+  totalInflationErosionVnd: number;
+  cumulativeTrustDistributionsRealVnd: number;
+  immediateLiquidityReserveVnd: number;
+  requiredTransitionLiquidityVnd: number;
+  liquidityCoverageRatio: number;
+  liquidityGrade: EstateLiquidityGrade;
+  blendedGrossReturnPct: number;
+  directNetNominalReturnPct: number;
+  trustNetNominalReturnPct: number;
+  series: EstateYearlyPoint[];
+}

@@ -150,7 +150,7 @@ export function StressTestSection({
             <p className="font-mono-tabular text-[11px] font-semibold tracking-[0.16em] text-[var(--zw-gold)]">
               {t.stressTag}
             </p>
-            <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--zw-ink)] sm:text-3xl">
+            <h2 className="font-editorial mt-1.5 text-3xl font-semibold tracking-tight text-[var(--zw-ink)] sm:text-4xl">
               {t.stressTitle}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--zw-ink-muted)]">
@@ -431,24 +431,24 @@ export function StressTestSection({
                     cx={xScale(activePoint.month)}
                     cy={yScale(activePoint.benchmarkIndex)}
                     r="4"
-                    fill="#f43f5e"
-                    stroke="#070a0f"
+                    fill="var(--zw-crimson)"
+                    stroke="var(--zw-svg-ring-stroke)"
                     strokeWidth="1.4"
                   />
                   <circle
                     cx={xScale(activePoint.month)}
                     cy={yScale(activePoint.maxSharpeIndex)}
                     r="4.2"
-                    fill="#10b981"
-                    stroke="#070a0f"
+                    fill="var(--zw-emerald)"
+                    stroke="var(--zw-svg-ring-stroke)"
                     strokeWidth="1.4"
                   />
                   <circle
                     cx={xScale(activePoint.month)}
                     cy={yScale(activePoint.portfolioIndex)}
                     r="5.2"
-                    fill="#06b6d4"
-                    stroke="#070a0f"
+                    fill="var(--zw-cyan)"
+                    stroke="var(--zw-svg-ring-stroke)"
                     strokeWidth="1.8"
                   />
                 </svg>

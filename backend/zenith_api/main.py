@@ -1,4 +1,4 @@
-"""Zenith Wealth v3.0 — Production FastAPI Quantitative Private Banking Service."""
+"""Zenith Wealth v4.0 — Production FastAPI Quantitative Private Banking Service."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from zenith_api import __version__
 from zenith_api.quant_wealth import (
     EfficientFrontierRequest,
     EfficientFrontierResponse,
+    EstateTransferRequest,
+    EstateTransferResponse,
     FxTaxHedgeRequest,
     FxTaxHedgeResponse,
     MonteCarloRequest,
@@ -19,6 +21,7 @@ from zenith_api.quant_wealth import (
     RebalanceRequest,
     RebalanceResponse,
     compute_efficient_frontier,
+    compute_estate_transfer,
     compute_fx_tax_hedge,
     compute_rebalance,
     run_monte_carlo,
@@ -27,10 +30,11 @@ from zenith_api.quant_wealth import (
 app = FastAPI(
     title="Zenith Wealth Quantitative Private Banking API",
     description=(
-        "Institutional Python 3.12 FastAPI backend for Zenith Wealth v3.0: "
+        "Institutional Python 3.12 FastAPI backend for Zenith Wealth v4.0: "
         "Seeded 200-path inflation-adjusted Monte Carlo FIRE engine, "
         "40-point Markowitz Efficient Frontier & Max-Sharpe optimizer, "
-        "zero-sum Auto-Rebalancer, and Multi-Currency FX Hedging & Wash-Sale-Safe Tax-Loss Harvesting."
+        "zero-sum Auto-Rebalancer, Multi-Currency FX Hedging & Wash-Sale-Safe Tax-Loss Harvesting, "
+        "and Generational Estate Transfer & Family Trust Simulator."
     ),
     version=__version__,
     docs_url="/docs",
@@ -79,6 +83,7 @@ def health_check() -> dict[str, object]:
             "markowitz-efficient-frontier-40pt",
             "zero-sum-auto-rebalancer",
             "fx-hedge-and-tax-loss-harvesting",
+            "generational-estate-trust-simulator",
         ],
     }
 
@@ -121,3 +126,13 @@ def rebalance_endpoint(payload: RebalanceRequest) -> RebalanceResponse:
 def fx_tax_hedge_endpoint(payload: FxTaxHedgeRequest) -> FxTaxHedgeResponse:
     """Evaluates multi-currency FX hedging (VND/USD/EUR/SJC Gold) & wash-sale-safe tax-loss harvesting."""
     return compute_fx_tax_hedge(payload)
+
+
+@app.post(
+    "/api/v1/wealth/estate-transfer",
+    response_model=EstateTransferResponse,
+    tags=["Quantitative Wealth"],
+)
+def estate_transfer_endpoint(payload: EstateTransferRequest) -> EstateTransferResponse:
+    """Models multi-generational estate transfer, family holding/trust fee savings, real purchasing power & liquidity coverage."""
+    return compute_estate_transfer(payload)

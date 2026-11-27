@@ -270,7 +270,7 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
                 <button
                   type="submit"
                   data-testid="confirm-booking-btn"
-                  className="mt-2 w-full cursor-pointer rounded-xl bg-[#d4a853] px-4 py-2.5 text-xs font-bold tracking-wide text-[#070a0f] transition-colors hover:bg-[#e1ba6c]"
+                  className="mt-2 w-full cursor-pointer rounded-xl bg-[var(--zw-forest)] px-4 py-2.5 text-xs font-bold tracking-wide text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)]"
                 >
                   {t.confirmBookingBtn}
                 </button>

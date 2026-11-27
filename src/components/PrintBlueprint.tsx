@@ -1,6 +1,7 @@
 import type {
   Currency,
   EfficientFrontierData,
+  EstateTransferResult,
   Locale,
   MultiGoalPlanResult,
   PortfolioMetrics,
@@ -26,6 +27,7 @@ interface PrintBlueprintProps {
   stressSuite: StressTestSuiteResult;
   taxResult: VietnamTaxDragResult;
   goalsResult: MultiGoalPlanResult;
+  estateResult?: EstateTransferResult;
 }
 
 export function PrintBlueprint({
@@ -40,6 +42,7 @@ export function PrintBlueprint({
   stressSuite,
   taxResult,
   goalsResult,
+  estateResult,
 }: PrintBlueprintProps) {
   const step = Math.max(1, Math.ceil(simulation.series.length / 7));
   const milestoneRows = simulation.series.filter(
@@ -51,15 +54,15 @@ export function PrintBlueprint({
       className={`${previewMode ? 'block rounded-xl p-6' : 'print-only p-4'} mx-auto max-w-4xl bg-white text-[#0b1220]`}
     >
       {/* Institutional Private Wealth Mandate Header */}
-      <div className="flex items-end justify-between border-b-2 border-[#0b1220] pb-3">
+      <div className="flex items-end justify-between border-b-2 border-[#0B3D2E] pb-3">
         <div>
-          <div className="font-mono-tabular text-[10px] font-bold tracking-[0.2em] text-[#8c6419]">
-            ZENITH WEALTH v3.0 PRO · PRIVATE BANKING &amp; QUANTITATIVE MANDATE
+          <div className="font-mono-tabular text-[10px] font-bold tracking-[0.2em] text-[#A67C2E]">
+            ZENITH WEALTH v4.0 PRIVATE · SWISS EDITORIAL QUANTITATIVE MANDATE
           </div>
-          <h1 className="mt-1 text-xl font-bold tracking-tight">
+          <h1 className="font-editorial mt-1 text-2xl font-bold tracking-tight text-[#141918]">
             {locale === 'vi'
-              ? 'Ủy Thác Hoạch Định Gia Sản & Chính Sách Đầu Tư (Private Wealth Mandate A4)'
-              : 'Private Wealth Mandate & Quantitative Investment Policy Statement (A4)'}
+              ? 'Ủy Thác Hoạch Định Gia Sản, Đầu Tư & Di Sản Gia Tộc (Private Mandate A4)'
+              : 'Private Wealth Mandate, Quantitative IPS & Family Trust Dossier (A4)'}
           </h1>
         </div>
         <div className="text-right font-mono-tabular text-[10px] text-slate-600">
@@ -251,6 +254,45 @@ export function PrintBlueprint({
         </div>
       </div>
 
+      {/* Section 6: Generational Estate Transfer & Family Trust Summary */}
+      {estateResult && (
+        <div className="mt-4">
+          <h2 className="border-b border-slate-300 pb-1 text-xs font-bold uppercase tracking-wider">
+            {locale === 'vi'
+              ? `6. Chuyển Giao Di Sản Đa Thế Hệ & Quỹ Tín Thác Gia Tộc (${estateResult.input.horizonYears} Năm · ${estateResult.input.heirsCount} Người Thừa Kế + ${estateResult.normalizedPhilanthropyPct}% Thiện Nguyện)`
+              : `6. Generational Estate Transfer & Family Trust Mandate (${estateResult.input.horizonYears}Y · ${estateResult.input.heirsCount} Heirs + ${estateResult.normalizedPhilanthropyPct}% Endowment)`}
+          </h2>
+          <div className="mt-1.5 grid grid-cols-4 gap-2 font-mono-tabular text-[10px]">
+            <div className="rounded border border-slate-300 p-1.5">
+              <div className="text-[8.5px] uppercase text-slate-500">Estate AUM</div>
+              <div className="font-bold">
+                {formatCompactCurrency(estateResult.input.estateAumVnd, currency, locale)}
+              </div>
+            </div>
+            <div className="rounded border border-slate-300 p-1.5">
+              <div className="text-[8.5px] uppercase text-slate-500">Trust Real Final</div>
+              <div className="font-bold text-[#0B3D2E]">
+                {formatCompactCurrency(estateResult.finalTrustRealVnd, currency, locale)}
+              </div>
+            </div>
+            <div className="rounded border border-slate-300 p-1.5">
+              <div className="text-[8.5px] uppercase text-slate-500">Net Wealth Preserved</div>
+              <div className="font-bold text-[#A67C2E]">
+                {formatCompactCurrency(estateResult.netRealWealthPreservedVnd, currency, locale, {
+                  signed: true,
+                })}
+              </div>
+            </div>
+            <div className="rounded border border-slate-300 p-1.5">
+              <div className="text-[8.5px] uppercase text-slate-500">Liquidity Coverage</div>
+              <div className="font-bold">
+                {`${estateResult.liquidityCoverageRatio.toFixed(2)}x (${estateResult.liquidityGrade})`}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Private Mandate Signature & MBBank VietQR Settlement Footer */}
       <div className="mt-5 grid grid-cols-2 gap-8 border-t border-slate-300 pt-3 text-[10px]">
         <div>
@@ -269,7 +311,7 @@ export function PrintBlueprint({
         <div>
           {`Live MBBank VietQR Onboarding: ${MBBANK_CONFIG.bankName} (BIN ${MBBANK_CONFIG.bankBin}) · ${MBBANK_CONFIG.accountNumber} · ${MBBANK_CONFIG.accountName} · VIP PRO Mandate 18,900,000 VND`}
         </div>
-        <div className="font-mono-tabular font-bold">ZENITH WEALTH v3.0 PRO</div>
+        <div className="font-mono-tabular font-bold">ZENITH WEALTH v4.0 PRIVATE</div>
       </div>
     </div>
   );

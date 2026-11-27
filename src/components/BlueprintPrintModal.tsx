@@ -1,6 +1,7 @@
 import type {
   Currency,
   EfficientFrontierData,
+  EstateTransferResult,
   Locale,
   MultiGoalPlanResult,
   PortfolioMetrics,
@@ -25,6 +26,7 @@ export interface BlueprintPrintModalProps {
   stressSuite: StressTestSuiteResult;
   taxResult: VietnamTaxDragResult;
   goalsResult: MultiGoalPlanResult;
+  estateResult?: EstateTransferResult;
   onClose: () => void;
 }
 
@@ -40,6 +42,7 @@ export default function BlueprintPrintModal({
   stressSuite,
   taxResult,
   goalsResult,
+  estateResult,
   onClose,
 }: BlueprintPrintModalProps) {
   if (!open) return null;
@@ -47,7 +50,7 @@ export default function BlueprintPrintModal({
   return (
     <>
       <div
-        className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#070a0f]/82 p-3 backdrop-blur-sm sm:p-6"
+        className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#141918]/75 p-3 backdrop-blur-sm sm:p-6"
         role="dialog"
         aria-modal="true"
         aria-labelledby="blueprint-modal-title"
@@ -57,12 +60,12 @@ export default function BlueprintPrintModal({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--zw-border)] px-5 py-3.5">
             <div>
               <span className="font-mono-tabular text-[10px] font-bold tracking-[0.16em] text-[var(--zw-gold)]">
-                ZENITH WEALTH v3.0 PRO · A4 INSTITUTIONAL MANDATE
+                ZENITH WEALTH v4.0 PRIVATE · A4 SWISS EDITORIAL MANDATE
               </span>
-              <h3 id="blueprint-modal-title" className="text-sm font-bold text-[var(--zw-ink)] sm:text-base">
+              <h3 id="blueprint-modal-title" className="font-editorial text-lg font-semibold text-[var(--zw-ink)] sm:text-xl">
                 {locale === 'vi'
-                  ? 'Xem Trước Bản Ủy Thác Gia Sản A4 (Private Wealth Mandate)'
-                  : 'A4 Private Wealth Mandate Preview & PDF Export'}
+                  ? 'Xem Trước Bản Ủy Thác Gia Sản & Di Sản A4 (Private Mandate)'
+                  : 'A4 Private Wealth & Family Estate Mandate Preview'}
               </h3>
             </div>
             <div className="flex items-center gap-2">
@@ -70,7 +73,7 @@ export default function BlueprintPrintModal({
                 type="button"
                 data-testid="trigger-native-print-btn"
                 onClick={() => window.print()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#d4a853] px-3.5 py-2 text-xs font-bold text-[#070a0f] transition-colors hover:bg-[#e1ba6c]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--zw-forest)] px-3.5 py-2 text-xs font-bold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)]"
               >
                 <PrinterIcon className="h-3.5 w-3.5" />
                 <span>{locale === 'vi' ? 'In / Lưu PDF A4' : 'Print / Save A4 PDF'}</span>
@@ -80,7 +83,7 @@ export default function BlueprintPrintModal({
                 data-testid="close-blueprint-modal"
                 onClick={onClose}
                 aria-label="Close A4 Mandate Preview"
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--zw-border)] text-[var(--zw-ink-muted)] hover:border-[#d4a853] hover:text-[var(--zw-ink)]"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--zw-border)] text-[var(--zw-ink-muted)] hover:border-[var(--zw-gold)] hover:text-[var(--zw-ink)]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
@@ -88,7 +91,7 @@ export default function BlueprintPrintModal({
           </div>
 
           {/* Crisp A4 Sheet Preview */}
-          <div className="overflow-y-auto bg-slate-200/90 p-4 sm:p-6">
+          <div className="overflow-y-auto bg-[#EAE5DA] p-4 sm:p-6">
             <div className="mx-auto max-w-4xl rounded-xl bg-white shadow-xl">
               <PrintBlueprint
                 previewMode
@@ -102,6 +105,7 @@ export default function BlueprintPrintModal({
                 stressSuite={stressSuite}
                 taxResult={taxResult}
                 goalsResult={goalsResult}
+                estateResult={estateResult}
               />
             </div>
           </div>
@@ -120,6 +124,7 @@ export default function BlueprintPrintModal({
         stressSuite={stressSuite}
         taxResult={taxResult}
         goalsResult={goalsResult}
+        estateResult={estateResult}
       />
     </>
   );

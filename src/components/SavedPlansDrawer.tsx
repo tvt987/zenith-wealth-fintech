@@ -82,7 +82,7 @@ export function SavedPlansDrawer({
             <button
               type="submit"
               data-testid="confirm-save-plan-btn"
-              className="shrink-0 cursor-pointer rounded-lg bg-[#d4a853] px-3.5 py-2 text-xs font-bold text-[#070a0f] transition-colors hover:bg-[#e1ba6c]"
+              className="shrink-0 cursor-pointer rounded-lg bg-[var(--zw-forest)] px-3.5 py-2 text-xs font-bold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)]"
             >
               {t.planSaveAction}
             </button>

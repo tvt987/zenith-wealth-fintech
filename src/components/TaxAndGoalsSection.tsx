@@ -108,7 +108,7 @@ export function TaxAndGoalsSection({
           <p className="font-mono-tabular text-[11px] font-semibold tracking-[0.16em] text-[var(--zw-gold)]">
             {t.taxGoalsTag}
           </p>
-          <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--zw-ink)] sm:text-3xl">
+          <h2 className="font-editorial mt-1.5 text-3xl font-semibold tracking-tight text-[var(--zw-ink)] sm:text-4xl">
             {t.taxGoalsTitle}
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-[var(--zw-ink-muted)]">
