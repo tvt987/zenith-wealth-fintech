@@ -71,6 +71,7 @@
     scroll-behavior: smooth;
     background-color: var(--zw-bg);
     color: var(--zw-ink);
+    overflow-x: clip;
   }
 
   body {
