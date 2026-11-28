@@ -142,15 +142,15 @@ export function FireSimulatorSection({
   const isPortfolioSynced = input.riskProfile === 'portfolio';
 
   return (
-    <section id="top" className="vault-grid-bg relative border-b border-[var(--zw-border)]">
+    <section id="fire-overview" className="vault-grid-bg relative border-b border-[var(--zw-border)]">
       {/* Subtle Architectural Swiss Paper Wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-[var(--zw-forest)]/[0.045] via-[var(--zw-gold)]/[0.025] to-transparent"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 pb-12 pt-7 sm:px-6 lg:px-8 lg:pt-9">
-        {/* Swiss Private Banking Editorial Hero Masthead + Authoritative Private Client AUM */}
+      <div className="relative mx-auto max-w-7xl px-4 pb-12 pt-8 sm:px-6 lg:px-8 lg:pt-10">
+        {/* Swiss Private Banking Editorial Overview + Authoritative Private Client AUM */}
         <div className="grid gap-7 lg:grid-cols-12 lg:items-end">
           <div className="min-w-0 space-y-4 lg:col-span-7">
             <div className="inline-flex max-w-full items-center gap-2.5 rounded-full border border-[var(--zw-border-strong)] bg-[var(--zw-surface)] px-3.5 py-1 shadow-2xs">
@@ -160,12 +160,12 @@ export function FireSimulatorSection({
               </span>
             </div>
 
-            <h1 className="font-editorial text-4xl font-semibold tracking-tight text-[var(--zw-ink)] sm:text-5xl lg:text-[52px] lg:leading-[1.06]">
+            <h2 className="font-editorial text-3xl font-semibold tracking-tight text-[var(--zw-ink)] sm:text-4xl lg:text-[42px] lg:leading-[1.08]">
               {t.heroTitle}
               <span className="italic text-[var(--zw-forest)] dark:text-[var(--zw-gold)]">
                 {t.heroTitleAccent}
               </span>
-            </h1>
+            </h2>
 
             <p className="max-w-2xl text-sm leading-relaxed text-[var(--zw-ink-muted)] sm:text-[15px]">
               {t.heroLead}

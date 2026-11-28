@@ -60,7 +60,7 @@ export default function BlueprintPrintModal({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--zw-border)] px-5 py-3.5">
             <div>
               <span className="font-mono-tabular text-[10px] font-bold tracking-[0.16em] text-[var(--zw-gold)]">
-                ZENITH WEALTH v4.0 PRIVATE · A4 SWISS EDITORIAL MANDATE
+                ZENITH WEALTH v5.0 PRIVATE · A4 SWISS EDITORIAL MANDATE
               </span>
               <h3 id="blueprint-modal-title" className="font-editorial text-lg font-semibold text-[var(--zw-ink)] sm:text-xl">
                 {locale === 'vi'

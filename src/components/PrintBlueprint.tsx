@@ -57,7 +57,7 @@ export function PrintBlueprint({
       <div className="flex items-end justify-between border-b-2 border-[#0B3D2E] pb-3">
         <div>
           <div className="font-mono-tabular text-[10px] font-bold tracking-[0.2em] text-[#A67C2E]">
-            ZENITH WEALTH v4.0 PRIVATE · SWISS EDITORIAL QUANTITATIVE MANDATE
+            ZENITH WEALTH v5.0 PRIVATE · SWISS EDITORIAL QUANTITATIVE MANDATE
           </div>
           <h1 className="font-editorial mt-1 text-2xl font-bold tracking-tight text-[#141918]">
             {locale === 'vi'
@@ -311,7 +311,7 @@ export function PrintBlueprint({
         <div>
           {`Live MBBank VietQR Onboarding: ${MBBANK_CONFIG.bankName} (BIN ${MBBANK_CONFIG.bankBin}) · ${MBBANK_CONFIG.accountNumber} · ${MBBANK_CONFIG.accountName} · VIP PRO Mandate 18,900,000 VND`}
         </div>
-        <div className="font-mono-tabular font-bold">ZENITH WEALTH v4.0 PRIVATE</div>
+        <div className="font-mono-tabular font-bold">ZENITH WEALTH v5.0 PRIVATE</div>
       </div>
     </div>
   );

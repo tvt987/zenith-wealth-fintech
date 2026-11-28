@@ -19,6 +19,9 @@ export default defineConfig({
           ) {
             return 'react';
           }
+          if (id.includes('node_modules/three/')) {
+            return 'three';
+          }
           if (id.includes('/src/engines/') || id.includes('\\src\\engines\\')) {
             return 'engines';
           }

@@ -53,18 +53,45 @@ import {
 } from './engines/exportEngine';
 import { loadSavedPlans, persistSavedPlans } from './engines/storage';
 import { Header } from './components/Header';
-import { FireSimulatorSection } from './components/FireSimulatorSection';
-import { PortfolioOptimizerSection } from './components/PortfolioOptimizerSection';
-import { TaxAndGoalsSection } from './components/TaxAndGoalsSection';
-import { AdvisorySection } from './components/AdvisorySection';
-import { SavedPlansDrawer } from './components/SavedPlansDrawer';
 import { Footer } from './components/Footer';
 
+const WealthFrontier3DStage = lazy(() => import('./components/WealthFrontier3DStage'));
+const FireSimulatorSection = lazy(() =>
+  import('./components/FireSimulatorSection').then((m) => ({ default: m.FireSimulatorSection })),
+);
+const PortfolioOptimizerSection = lazy(() =>
+  import('./components/PortfolioOptimizerSection').then((m) => ({
+    default: m.PortfolioOptimizerSection,
+  })),
+);
+const TaxAndGoalsSection = lazy(() =>
+  import('./components/TaxAndGoalsSection').then((m) => ({ default: m.TaxAndGoalsSection })),
+);
+const AdvisorySection = lazy(() =>
+  import('./components/AdvisorySection').then((m) => ({ default: m.AdvisorySection })),
+);
+const SavedPlansDrawer = lazy(() =>
+  import('./components/SavedPlansDrawer').then((m) => ({ default: m.SavedPlansDrawer })),
+);
 const CrisisReplayPanel = lazy(() => import('./components/CrisisReplayPanel'));
 const TaxFxHedgingPanel = lazy(() => import('./components/TaxFxHedgingPanel'));
 const EstateTransferStudio = lazy(() => import('./components/EstateTransferStudio'));
 const BlueprintPrintModal = lazy(() => import('./components/BlueprintPrintModal'));
 const VietQrCheckoutModal = lazy(() => import('./components/VietQrCheckoutModal'));
+
+function Hero3DSkeleton() {
+  return (
+    <section className="vault-grid-bg border-b border-[var(--zw-border)]">
+      <div className="mx-auto max-w-7xl px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
+        <div className="zw-card flex h-[560px] items-center justify-center rounded-2xl">
+          <span className="font-mono-tabular text-xs font-semibold tracking-[0.16em] text-[var(--zw-forest)] dark:text-[var(--zw-gold)]">
+            INITIALIZING 3D SWISS EFFICIENT FRONTIER PBR STAGE...
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function SectionLoadingSkeleton({ label }: { label: string }) {
   return (
@@ -81,8 +108,8 @@ function SectionLoadingSkeleton({ label }: { label: string }) {
 }
 
 export default function App() {
-  const [locale, setLocale] = useState<Locale>('vi');
-  const [currency, setCurrency] = useState<Currency>('VND');
+  const [locale, setLocale] = useState<Locale>('en');
+  const [currency, setCurrency] = useState<Currency>('USD');
   // Default: Swiss Private Banking Editorial Daylight (Alabaster #F7F5F0)
   const [theme, setTheme] = useState<Theme>('light');
   const [chartMode, setChartMode] = useState<'real' | 'nominal'>('real');
@@ -412,11 +439,27 @@ export default function App() {
     );
   };
 
+  const handleSync3DFrontierToFire = (expectedReturnPct: number, volatilityPct: number) => {
+    setSimulationInput((prev) => ({
+      ...prev,
+      riskProfile: 'portfolio',
+      customExpectedReturnPct: expectedReturnPct,
+      customVolatilityPct: volatilityPct,
+    }));
+    const simEl = document.getElementById('fire-simulator');
+    if (simEl) simEl.scrollIntoView({ behavior: 'smooth' });
+    showToast(
+      locale === 'vi'
+        ? `Đã đồng bộ 3D Frontier μ=${expectedReturnPct.toFixed(1)}% · σ=${volatilityPct.toFixed(1)}% vào Monte Carlo FIRE`
+        : `Synced 3D Frontier μ=${expectedReturnPct.toFixed(1)}% · σ=${volatilityPct.toFixed(1)}% to Monte Carlo FIRE`,
+    );
+  };
+
   const handleSaveCurrentPlan = (name: string) => {
     const newPlan: SavedWealthPlan = {
       id: `plan-${Date.now()}`,
       name,
-      clientTier: 'SWISS PRIVATE V4',
+      clientTier: 'SWISS PRIVATE V5',
       savedAtIso: new Date().toISOString(),
       simulationInput: effectiveSimInput,
       targetWeights: { ...targetWeights },
@@ -473,40 +516,58 @@ export default function App() {
         />
 
         <main>
-          <FireSimulatorSection
-            t={t}
-            locale={locale}
-            currency={currency}
-            consolidatedAumVnd={estateInput.estateAumVnd}
-            estateTrustPreservedVnd={estateResult.netRealWealthPreservedVnd}
-            input={effectiveSimInput}
-            simulation={simulation}
-            portfolioMetrics={portfolioMetrics}
-            chartMode={chartMode}
-            onChartModeChange={setChartMode}
-            onUpdateInput={handleUpdateSimInput}
-            onExportCsv={handleExportWealthCsv}
-            onOpenSavePlan={() => setPlansDrawerOpen(true)}
-          />
+          {/* v5.0 Flagship: 60fps Three.js PBR Swiss Efficient Frontier & Risk-Yield Surface */}
+          <Suspense fallback={<Hero3DSkeleton />}>
+            <WealthFrontier3DStage
+              locale={locale}
+              currency={currency}
+              theme={theme}
+              onSyncPortfolioToFire={handleSync3DFrontierToFire}
+            />
+          </Suspense>
 
-          <PortfolioOptimizerSection
-            t={t}
-            locale={locale}
-            currency={currency}
-            targetWeights={targetWeights}
-            currentHoldings={currentHoldings}
-            metrics={portfolioMetrics}
-            frontier={efficientFrontier}
-            efficiencyGap={efficiencyGap}
-            rebalanceSummary={rebalanceSummary}
-            onWeightSlide={handleWeightSlide}
-            onSelectPreset={handleSelectPreset}
-            onHoldingChange={handleHoldingChange}
-            onExecuteRebalance={handleExecuteRebalance}
-            onResetDrift={handleResetDrift}
-            onExportRebalanceCsv={handleExportRebalanceCsv}
-            onSyncToFire={handleSyncToFire}
-          />
+          <Suspense
+            fallback={<SectionLoadingSkeleton label="LOADING MONTE CARLO FIRE WORKBENCH..." />}
+          >
+            <FireSimulatorSection
+              t={t}
+              locale={locale}
+              currency={currency}
+              consolidatedAumVnd={estateInput.estateAumVnd}
+              estateTrustPreservedVnd={estateResult.netRealWealthPreservedVnd}
+              input={effectiveSimInput}
+              simulation={simulation}
+              portfolioMetrics={portfolioMetrics}
+              chartMode={chartMode}
+              onChartModeChange={setChartMode}
+              onUpdateInput={handleUpdateSimInput}
+              onExportCsv={handleExportWealthCsv}
+              onOpenSavePlan={() => setPlansDrawerOpen(true)}
+            />
+          </Suspense>
+
+          <Suspense
+            fallback={<SectionLoadingSkeleton label="LOADING MARKOWITZ 40-PORTFOLIO STUDIO..." />}
+          >
+            <PortfolioOptimizerSection
+              t={t}
+              locale={locale}
+              currency={currency}
+              targetWeights={targetWeights}
+              currentHoldings={currentHoldings}
+              metrics={portfolioMetrics}
+              frontier={efficientFrontier}
+              efficiencyGap={efficiencyGap}
+              rebalanceSummary={rebalanceSummary}
+              onWeightSlide={handleWeightSlide}
+              onSelectPreset={handleSelectPreset}
+              onHoldingChange={handleHoldingChange}
+              onExecuteRebalance={handleExecuteRebalance}
+              onResetDrift={handleResetDrift}
+              onExportRebalanceCsv={handleExportRebalanceCsv}
+              onSyncToFire={handleSyncToFire}
+            />
+          </Suspense>
 
           <Suspense
             fallback={<SectionLoadingSkeleton label="LOADING CRISIS STRESS-TEST ENGINE..." />}
@@ -521,17 +582,21 @@ export default function App() {
             />
           </Suspense>
 
-          <TaxAndGoalsSection
-            t={t}
-            locale={locale}
-            currency={currency}
-            taxConfig={taxConfig}
-            taxResult={taxResult}
-            goalsResult={goalsResult}
-            onUpdateTaxConfig={handleUpdateTaxConfig}
-            onUpdateGoal={handleUpdateGoal}
-            onSyncRetirementGoal={handleSyncRetirementGoal}
-          />
+          <Suspense
+            fallback={<SectionLoadingSkeleton label="LOADING VIETNAM TAX & LIFE GOALS..." />}
+          >
+            <TaxAndGoalsSection
+              t={t}
+              locale={locale}
+              currency={currency}
+              taxConfig={taxConfig}
+              taxResult={taxResult}
+              goalsResult={goalsResult}
+              onUpdateTaxConfig={handleUpdateTaxConfig}
+              onUpdateGoal={handleUpdateGoal}
+              onSyncRetirementGoal={handleSyncRetirementGoal}
+            />
+          </Suspense>
 
           <Suspense
             fallback={
@@ -574,12 +639,16 @@ export default function App() {
             />
           </Suspense>
 
-          <AdvisorySection
-            t={t}
-            locale={locale}
-            currency={currency}
-            onSelectTier={(tier) => setSelectedTier(tier)}
-          />
+          <Suspense
+            fallback={<SectionLoadingSkeleton label="LOADING PRIVATE ADVISORY MANDATES..." />}
+          >
+            <AdvisorySection
+              t={t}
+              locale={locale}
+              currency={currency}
+              onSelectTier={(tier) => setSelectedTier(tier)}
+            />
+          </Suspense>
         </main>
 
         <Footer t={t} />
@@ -619,17 +688,21 @@ export default function App() {
         </Suspense>
       )}
 
-      <SavedPlansDrawer
-        open={plansDrawerOpen}
-        t={t}
-        locale={locale}
-        currency={currency}
-        plans={savedPlans}
-        onClose={() => setPlansDrawerOpen(false)}
-        onSaveCurrent={handleSaveCurrentPlan}
-        onLoadPlan={handleLoadPlan}
-        onDeletePlan={handleDeletePlan}
-      />
+      {plansDrawerOpen && (
+        <Suspense fallback={null}>
+          <SavedPlansDrawer
+            open={plansDrawerOpen}
+            t={t}
+            locale={locale}
+            currency={currency}
+            plans={savedPlans}
+            onClose={() => setPlansDrawerOpen(false)}
+            onSaveCurrent={handleSaveCurrentPlan}
+            onLoadPlan={handleLoadPlan}
+            onDeletePlan={handleDeletePlan}
+          />
+        </Suspense>
+      )}
 
       {/* Institutional Toast Notification */}
       {toastMessage && (

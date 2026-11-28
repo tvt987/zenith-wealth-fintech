@@ -28,12 +28,13 @@ export function Header({
   onPrintBlueprint,
 }: HeaderProps) {
   const navItems = [
+    { href: '#frontier-3d-stage', label: locale === 'vi' ? '3D Đường Biên' : '3D Frontier', highlight: true },
     { href: '#fire-simulator', label: t.navFire, highlight: false },
     { href: '#portfolio-optimizer', label: t.navPortfolio, highlight: false },
     { href: '#stress-test', label: t.navStress, highlight: false },
     { href: '#tax-goals', label: t.navTaxGoals, highlight: false },
     { href: '#tax-fx-lab', label: t.navFxLab, highlight: false },
-    { href: '#estate-transfer', label: t.navEstate, highlight: true },
+    { href: '#estate-transfer', label: t.navEstate, highlight: false },
     { href: '#private-advisory', label: t.navAdvisory, highlight: false },
   ];
 
@@ -57,7 +58,7 @@ export function Header({
                 ZENITH WEALTH
               </span>
               <span className="hidden whitespace-nowrap rounded-full border border-[var(--zw-gold)]/45 bg-[var(--zw-gold-soft)] px-2 py-0.5 font-mono-tabular text-[9.5px] font-bold tracking-[0.12em] text-[var(--zw-gold)] sm:inline-block">
-                V4.0 PRIVATE
+                V5.0 PRIVATE
               </span>
             </div>
             <p className="hidden whitespace-nowrap font-mono-tabular text-[9.5px] tracking-[0.16em] text-[var(--zw-ink-muted)] sm:block">

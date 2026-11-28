@@ -164,7 +164,7 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     navAdvisory: 'Cố Vấn',
     navPlans: 'Hồ Sơ',
     printBlueprint: 'Mandate A4',
-    heroEyebrow: 'ZENITH WEALTH v4.0 · SWISS PRIVATE BANKING EDITORIAL & FASTAPI QUANT',
+    heroEyebrow: 'ZENITH WEALTH v5.0 · SWISS PRIVATE BANKING 3D PBR & FASTAPI QUANT',
     heroTitle: 'Kiến Tạo & Kế Thừa Gia Sản Với ',
     heroTitleAccent: 'Chuẩn Mực Thụy Sĩ',
     heroLead:
@@ -313,10 +313,10 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     bookingConfirmedTitle: 'Đã Khởi Tạo Mã Ủy Thác VIP PRO Thành Công',
     closeBtn: 'Đóng',
     footerTagline:
-      'Nền tảng Swiss Private Banking & Quản trị Gia sản Định lượng Full-Stack v4.0 bởi Trương Văn Tình · TVT Studio.',
+      'Nền tảng Swiss Private Banking 3D PBR & Quản trị Gia sản Định lượng Full-Stack v5.0 bởi Trương Văn Tình · TVT Studio.',
     footerDisclaimer:
       'Lưu ý: Các mô hình Monte Carlo, Đường Biên Markowitz, Stress-Test khủng hoảng, Phòng ngừa FX, Thu hoạch lỗ thuế, Glidepath 30 năm và Chuyển giao Di sản Family Trust phục vụ mục đích hoạch định định lượng, không cấu thành cam kết lợi nhuận tuyệt đối.',
-    footerRights: 'Zenith Wealth v4.0 Private · TVT Studio 2026',
+    footerRights: 'Zenith Wealth v5.0 Private · TVT Studio 2026',
   },
   en: {
     brandSubtitle: 'ZÜRICH · SAIGON · PRIVATE DESK',
@@ -329,7 +329,7 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     navAdvisory: 'Advisory',
     navPlans: 'Profiles',
     printBlueprint: 'Mandate A4',
-    heroEyebrow: 'ZENITH WEALTH v4.0 · SWISS PRIVATE BANKING EDITORIAL & FASTAPI QUANT',
+    heroEyebrow: 'ZENITH WEALTH v5.0 · SWISS PRIVATE BANKING 3D PBR & FASTAPI QUANT',
     heroTitle: 'Architect & Preserve Generational Wealth With ',
     heroTitleAccent: 'Swiss Precision',
     heroLead:
@@ -478,9 +478,9 @@ export const TRANSLATIONS: Record<Locale, CopyDictionary> = {
     bookingConfirmedTitle: 'VIP PRO Advisory Mandate Reserved',
     closeBtn: 'Close',
     footerTagline:
-      'Flagship v4.0 Swiss Private Banking & Quantitative Estate Platform engineered by Truong Van Tinh · TVT Studio.',
+      'Flagship v5.0 Swiss Private Banking 3D PBR & Quantitative Estate Platform engineered by Truong Van Tinh · TVT Studio.',
     footerDisclaimer:
       'Notice: Monte Carlo paths, Markowitz Frontier analytics, historical crisis replays, FX hedging, tax-loss harvesting, 30-year glidepath, and generational family trust models are quantitative planning instruments and do not constitute guaranteed future returns.',
-    footerRights: 'Zenith Wealth v4.0 Private · TVT Studio 2026',
+    footerRights: 'Zenith Wealth v5.0 Private · TVT Studio 2026',
   },
 };
