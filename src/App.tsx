@@ -52,8 +52,17 @@ import {
   triggerTextDownload,
 } from './engines/exportEngine';
 import { loadSavedPlans, persistSavedPlans } from './engines/storage';
+import {
+  dispatchWave9StageControl,
+  extractShortcutEventLike,
+  resolveStudioShortcut,
+} from './engines/wave9Studio';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import {
+  StudioShortcutLegend,
+  type StudioShortcutItem,
+} from './components/StudioShortcutLegend';
 
 const WealthFrontier3DStage = lazy(() => import('./components/WealthFrontier3DStage'));
 const FireSimulatorSection = lazy(() =>
@@ -107,12 +116,28 @@ function SectionLoadingSkeleton({ label }: { label: string }) {
   );
 }
 
+const ZENITH_SECTION_IDS = [
+  'top',
+  'fire-overview',
+  'portfolio-optimizer',
+  'estate-transfer',
+] as const;
+
+const ZENITH_SHORTCUT_ITEMS: readonly StudioShortcutItem[] = [
+  { keys: '1-4', labelEn: 'Jump Core Sections', labelVi: 'Chuyển nhanh phân khu' },
+  { keys: 'Space', labelEn: 'Play / Pause 3D Frontier', labelVi: 'Chạy / Tạm dừng 3D Frontier' },
+  { keys: 'R', labelEn: 'Reset 3D Camera', labelVi: 'Đặt lại góc nhìn 3D' },
+  { keys: 'L', labelEn: 'Toggle EN / VI', labelVi: 'Đổi ngôn ngữ EN / VI' },
+  { keys: '?', labelEn: 'Shortcut Legend', labelVi: 'Bảng phím tắt' },
+];
+
 export default function App() {
   const [locale, setLocale] = useState<Locale>('en');
   const [currency, setCurrency] = useState<Currency>('USD');
   // Default: Swiss Private Banking Editorial Daylight (Alabaster #F7F5F0)
   const [theme, setTheme] = useState<Theme>('light');
   const [chartMode, setChartMode] = useState<'real' | 'nominal'>('real');
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
 
   const [simulationInput, setSimulationInput] = useState<WealthSimulationInput>(
     DEFAULT_SIMULATION_INPUT,
@@ -148,6 +173,54 @@ export default function App() {
   useEffect(() => {
     persistSavedPlans(savedPlans);
   }, [savedPlans]);
+
+  // Global VIP Pro Studio Keyboard Shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (blueprintModalOpen) {
+          setBlueprintModalOpen(false);
+          return;
+        }
+        if (selectedTier) {
+          setSelectedTier(null);
+          return;
+        }
+        if (plansDrawerOpen) {
+          setPlansDrawerOpen(false);
+          return;
+        }
+      }
+      const action = resolveStudioShortcut(
+        extractShortcutEventLike(e),
+        ZENITH_SECTION_IDS.length,
+        shortcutHelpOpen,
+      );
+      if (!action) return;
+      if (action.type === 'toggle-pause') {
+        e.preventDefault();
+        dispatchWave9StageControl('toggle-pause');
+      } else if (action.type === 'reset-camera') {
+        dispatchWave9StageControl('reset-camera');
+      } else if (action.type === 'toggle-lang') {
+        setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
+      } else if (action.type === 'toggle-help') {
+        e.preventDefault();
+        setShortcutHelpOpen((prev) => !prev);
+      } else if (action.type === 'close-help') {
+        setShortcutHelpOpen(false);
+      } else if (action.type === 'section') {
+        const targetId = ZENITH_SECTION_IDS[action.index - 1];
+        if (targetId) {
+          document
+            .getElementById(targetId)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [shortcutHelpOpen, blueprintModalOpen, selectedTier, plansDrawerOpen]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -653,6 +726,14 @@ export default function App() {
 
         <Footer t={t} />
       </div>
+
+      <StudioShortcutLegend
+        locale={locale}
+        open={shortcutHelpOpen}
+        onToggle={() => setShortcutHelpOpen((prev) => !prev)}
+        onClose={() => setShortcutHelpOpen(false)}
+        items={ZENITH_SHORTCUT_ITEMS}
+      />
 
       {/* Lazy-Loaded A4 Private Wealth & Family Estate Mandate Preview & Print Modal */}
       {blueprintModalOpen && (

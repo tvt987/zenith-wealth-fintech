@@ -292,6 +292,7 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
                 <img
                   src={qrDataUrl}
                   alt="MBBank VietQR Payment Code"
+                  decoding="async"
                   data-testid="vietqr-img"
                   className="h-44 w-44 object-contain"
                 />

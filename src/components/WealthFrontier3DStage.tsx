@@ -24,6 +24,13 @@ import {
   type SwissWeightMap,
 } from '../engines/wealthSurface3dEngine';
 import {
+  createFpsTelemetryMeter,
+  getReducedMotionScale,
+  shouldRunAnimationLoop,
+  WAVE9_STAGE_CONTROL_EVENT,
+  type Wave9StageControlDetail,
+} from '../engines/wave9Studio';
+import {
   ActivityIcon,
   LandmarkIcon,
   LayersIcon,
@@ -40,6 +47,17 @@ export interface WealthFrontier3DStageProps {
   theme: Theme;
   onSyncPortfolioToFire?: (expectedReturnPct: number, volatilityPct: number) => void;
 }
+
+type FrontierCameraPresetId = 'gallery' | 'tangency' | 'topdown';
+
+const FRONTIER_CAMERA_PRESETS: Record<
+  FrontierCameraPresetId,
+  { azimuth: number; polar: number; radius: number }
+> = {
+  gallery: { azimuth: -0.34, polar: 0.96, radius: 13.8 },
+  tangency: { azimuth: 0.28, polar: 0.78, radius: 11.4 },
+  topdown: { azimuth: 0.0, polar: 0.36, radius: 15.2 },
+};
 
 function srgbChannelToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -323,12 +341,22 @@ export default function WealthFrontier3DStage({
   );
 
   // Refs shared with the 60fps Three.js loop (zero React re-renders per frame!)
+  const [cameraPreset, setCameraPreset] = useState<FrontierCameraPresetId>('gallery');
+  const [isSimPaused, setIsSimPaused] = useState<boolean>(false);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const surfaceStateRef = useRef(surfaceState);
   const monteCarloRef = useRef(monteCarlo3D);
   const showFanRef = useRef(showMonteCarloFan);
   const selectedAssetRef = useRef(selectedAssetId);
   const themeRef = useRef(theme);
+  const localeRef = useRef(locale);
+  const isSimPausedRef = useRef(false);
+  const reducedMotionRef = useRef(false);
+  const fpsTextRef = useRef<HTMLSpanElement | null>(null);
+  const fpsDotRef = useRef<HTMLSpanElement | null>(null);
+  const syncLoopStateRef = useRef<(() => void) | null>(null);
+  const cameraPresetRef = useRef<FrontierCameraPresetId>('gallery');
+  const cameraPresetTriggerRef = useRef(0);
   const pulseTriggerRef = useRef(0);
   const resetCameraTriggerRef = useRef(0);
   const regimeRef = useRef(regime);
@@ -354,7 +382,19 @@ export default function WealthFrontier3DStage({
   showFanRef.current = showMonteCarloFan;
   selectedAssetRef.current = selectedAssetId;
   themeRef.current = theme;
+  localeRef.current = locale;
   regimeRef.current = regime;
+
+  useEffect(() => {
+    isSimPausedRef.current = isSimPaused;
+    syncLoopStateRef.current?.();
+  }, [isSimPaused]);
+
+  const handleSelectCameraPreset = useCallback((preset: FrontierCameraPresetId) => {
+    setCameraPreset(preset);
+    cameraPresetRef.current = preset;
+    cameraPresetTriggerRef.current = performance.now();
+  }, []);
 
   const handleSelectRegime = useCallback((nextRegime: MacroRegimeId) => {
     setRegime(nextRegime);
@@ -405,8 +445,24 @@ export default function WealthFrontier3DStage({
   }, []);
 
   const handleResetView = useCallback(() => {
+    setCameraPreset('gallery');
+    cameraPresetRef.current = 'gallery';
     resetCameraTriggerRef.current = performance.now();
   }, []);
+
+  useEffect(() => {
+    const onStudioControl = (event: Event) => {
+      const detail = (event as CustomEvent<Wave9StageControlDetail>).detail;
+      if (!detail) return;
+      if (detail.action === 'toggle-pause') {
+        setIsSimPaused((prev) => !prev);
+      } else if (detail.action === 'reset-camera') {
+        handleResetView();
+      }
+    };
+    window.addEventListener(WAVE9_STAGE_CONTROL_EVENT, onStudioControl);
+    return () => window.removeEventListener(WAVE9_STAGE_CONTROL_EVENT, onStudioControl);
+  }, [handleResetView]);
 
   // Main 60fps Three.js PBR Stage Lifecycle
   useEffect(() => {
@@ -1188,13 +1244,29 @@ export default function WealthFrontier3DStage({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let elapsedSec = 0;
     let appliedTheme = isDarkInit;
     let lastPulseHandled = 0;
     let lastResetHandled = 0;
+    let lastPresetHandled = 0;
     let pulseAge = 99;
     let fanReveal = 0;
     let ridgeDirtyAccumulator = 0;
     let lastColorSourceRef: Float32Array = initState.colors;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    const fpsMeter = createFpsTelemetryMeter(500);
+    fpsMeter.reset(lastTime);
+
+    const reducedMotionQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    reducedMotionRef.current = Boolean(reducedMotionQuery?.matches);
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotionRef.current = ev.matches;
+    };
+    reducedMotionQuery?.addEventListener('change', onReducedMotionChange);
 
     const orbLabelYOffset: Record<SwissAssetId, number> = {
       global_equities: -12,
@@ -1212,12 +1284,98 @@ export default function WealthFrontier3DStage({
       new THREE.Vector3(),
     );
     const tempVec = new THREE.Vector3();
+    const orbColorScratch = new THREE.Color();
+
+    const pauseLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (fpsTextRef.current) {
+        fpsTextRef.current.textContent = fpsMeter.formatPaused(localeRef.current);
+      }
+      if (fpsDotRef.current) {
+        fpsDotRef.current.style.backgroundColor = '#C8A24A';
+      }
+    };
+
+    const resumeLoop = () => {
+      if (
+        rafId !== 0 ||
+        !shouldRunAnimationLoop({
+          tabVisible: isTabVisible,
+          inViewport: isInViewport,
+          userPaused: isSimPausedRef.current,
+        })
+      ) {
+        return;
+      }
+      lastTime = performance.now();
+      fpsMeter.reset(lastTime);
+      if (fpsDotRef.current) {
+        fpsDotRef.current.style.backgroundColor = '#1B7A5A';
+      }
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    const syncLoopState = () => {
+      if (
+        shouldRunAnimationLoop({
+          tabVisible: isTabVisible,
+          inViewport: isInViewport,
+          userPaused: isSimPausedRef.current,
+        })
+      ) {
+        resumeLoop();
+      } else {
+        pauseLoop();
+      }
+    };
+    syncLoopStateRef.current = syncLoopState;
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoopState();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isInViewport = entry.isIntersecting;
+              syncLoopState();
+            },
+            { threshold: 0.05 },
+          )
+        : null;
+    intersectionObserver?.observe(container);
 
     const animate = (now: number) => {
+      if (
+        !shouldRunAnimationLoop({
+          tabVisible: isTabVisible,
+          inViewport: isInViewport,
+          userPaused: isSimPausedRef.current,
+        })
+      ) {
+        rafId = 0;
+        return;
+      }
       rafId = window.requestAnimationFrame(animate);
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const safeDt = Math.max(0.001, dt);
       lastTime = now;
-      const elapsed = now * 0.001;
+      const motionScale = getReducedMotionScale(reducedMotionRef.current);
+      elapsedSec += safeDt * motionScale;
+      const elapsed = elapsedSec;
+
+      const fpsSample = fpsMeter.sample(now);
+      if (fpsSample && fpsTextRef.current) {
+        fpsTextRef.current.textContent = fpsSample.label;
+      }
 
       const targetState = surfaceStateRef.current;
       const isDarkNow = themeRef.current === 'dark';
@@ -1236,12 +1394,20 @@ export default function WealthFrontier3DStage({
         contourMat.opacity = isDarkNow ? 0.22 : 0.16;
       }
 
-      // Handle camera reset button
+      // Handle camera presets & camera reset button
+      if (cameraPresetTriggerRef.current !== lastPresetHandled) {
+        lastPresetHandled = cameraPresetTriggerRef.current;
+        const p = FRONTIER_CAMERA_PRESETS[cameraPresetRef.current];
+        orbit.targetAzimuth = p.azimuth;
+        orbit.targetPolar = p.polar;
+        orbit.targetRadius = p.radius;
+      }
       if (resetCameraTriggerRef.current !== lastResetHandled) {
         lastResetHandled = resetCameraTriggerRef.current;
-        orbit.targetAzimuth = -0.34;
-        orbit.targetPolar = 0.96;
-        orbit.targetRadius = 13.8;
+        const p = FRONTIER_CAMERA_PRESETS.gallery;
+        orbit.targetAzimuth = p.azimuth;
+        orbit.targetPolar = p.polar;
+        orbit.targetRadius = p.radius;
       }
 
       // Gentle ambient museum turntable drift when idle (> 2.5s after user drag)
@@ -1250,14 +1416,14 @@ export default function WealthFrontier3DStage({
       const desiredRadius =
         (fanActive ? Math.max(orbit.targetRadius, 16.0) : orbit.targetRadius) + mobileRadiusBoost;
       const desiredLookY = fanActive ? 1.72 : 0.78;
-      lookTarget.y += (desiredLookY - lookTarget.y) * (1 - Math.exp(-5 * dt));
+      lookTarget.y += (desiredLookY - lookTarget.y) * (1 - Math.exp(-5 * safeDt));
 
       const idleAzimuthDrift =
-        !orbit.dragging && now - orbit.lastInteractMs > 2500
+        !orbit.dragging && !reducedMotionRef.current && now - orbit.lastInteractMs > 2500
           ? Math.sin(elapsed * 0.24) * 0.07
           : 0;
 
-      const camSmooth = 1 - Math.exp(-7.5 * dt);
+      const camSmooth = 1 - Math.exp(-7.5 * safeDt);
       orbit.azimuth += (orbit.targetAzimuth + idleAzimuthDrift - orbit.azimuth) * camSmooth;
       orbit.polar += (orbit.targetPolar - orbit.polar) * camSmooth;
       orbit.radius += (desiredRadius - orbit.radius) * camSmooth;
@@ -1275,7 +1441,8 @@ export default function WealthFrontier3DStage({
         fillLinearColorsFromSrgb(targetState.colors, targetLinearColors);
       }
 
-      const morphK = 1 - Math.exp(-7.5 * dt);
+      const morphK = 1 - Math.exp(-7.5 * safeDt);
+      const scaleK = 1 - Math.exp(-10.0 * safeDt);
       let maxDelta = 0;
       const targetPos = targetState.positions;
       const targetCol = targetLinearColors;
@@ -1357,11 +1524,12 @@ export default function WealthFrontier3DStage({
 
         rig.group.position.copy(rig.currentPos);
         rig.collar.rotation.z = elapsed * 0.75 + idx;
-        rig.sphereMat.color.lerp(new THREE.Color(orb.orbColorHex), morphK);
+        orbColorScratch.set(orb.orbColorHex);
+        rig.sphereMat.color.lerp(orbColorScratch, morphK);
 
         const isFocused = activeSelected === orb.id || hoveredOrbId === orb.id;
         const targetScale = (0.86 + orb.weightPct / 155) * (isFocused ? 1.22 : 1.0);
-        rig.group.scale.lerp(tempVec.set(targetScale, targetScale, targetScale), 0.16);
+        rig.group.scale.lerp(tempVec.set(targetScale, targetScale, targetScale), scaleK);
         rig.sphereMat.emissiveIntensity = isFocused ? 0.36 : 0.1;
 
         const pinHeight = Math.max(0.1, rig.currentPos.y - rig.currentAnchor.y - 0.16);
@@ -1503,10 +1671,14 @@ export default function WealthFrontier3DStage({
       renderer.render(scene, camera);
     };
 
-    rafId = window.requestAnimationFrame(animate);
+    syncLoopState();
 
     return () => {
+      syncLoopStateRef.current = null;
       window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      intersectionObserver?.disconnect();
+      reducedMotionQuery?.removeEventListener('change', onReducedMotionChange);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
@@ -1653,6 +1825,65 @@ export default function WealthFrontier3DStage({
                 : 'from-[#0B3D2E] via-[#C8A24A] to-[#0B3D2E]'
             }`}
           />
+
+          {/* Compact Swiss Studio Stage Header: Camera Presets + Live 500ms FPS Telemetry Pill */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--zw-border)] bg-[var(--zw-surface)] px-3.5 py-2">
+            <div
+              role="group"
+              aria-label="3D Camera Presets"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {(
+                [
+                  { id: 'gallery' as const, en: 'SWISS GALLERY', vi: 'TOÀN CẢNH' },
+                  { id: 'tangency' as const, en: 'TANGENCY PEAK', vi: 'ĐỈNH SHARPE' },
+                  { id: 'topdown' as const, en: 'RISK-RETURN MAP', vi: 'BẢN ĐỒ RỦI RO' },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`cam-preset-${preset.id}`}
+                  aria-pressed={cameraPreset === preset.id}
+                  onClick={() => handleSelectCameraPreset(preset.id)}
+                  className={`font-mono-tabular cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold tracking-wider transition-colors ${
+                    cameraPreset === preset.id
+                      ? 'bg-[var(--zw-forest)] text-[var(--zw-forest-ink)]'
+                      : 'border border-[var(--zw-border)] bg-[var(--zw-bg)] text-[var(--zw-ink-muted)] hover:border-[var(--zw-border-strong)] hover:text-[var(--zw-ink)]'
+                  }`}
+                >
+                  {locale === 'vi' ? preset.vi : preset.en}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsSimPaused((prev) => !prev)}
+                aria-pressed={isSimPaused}
+                data-testid="frontier-3d-pause-toggle"
+                title={locale === 'vi' ? 'Tạm dừng / Chạy 3D (Space)' : 'Play / Pause 3D (Space)'}
+                className="font-mono-tabular cursor-pointer rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] px-2 py-1 text-[10px] font-bold text-[var(--zw-ink-muted)] transition-colors hover:border-[var(--zw-border-strong)] hover:text-[var(--zw-ink)]"
+              >
+                {isSimPaused ? (locale === 'vi' ? 'CHẠY' : 'PLAY') : (locale === 'vi' ? 'DỪNG' : 'PAUSE')}
+              </button>
+
+              {/* Throttled 500ms Live FPS / Frame-Time Telemetry Pill */}
+              <span
+                data-testid="fps-telemetry-pill"
+                aria-label={locale === 'vi' ? 'Thông số khung hình 3D trực tiếp' : 'Live 3D FPS and Frame-Time telemetry'}
+                className="font-mono-tabular inline-flex items-center gap-1.5 rounded-lg border border-[var(--zw-border-strong)] bg-[var(--zw-surface-elevated)] px-2.5 py-1 text-[10px] font-bold text-[var(--zw-ink)]"
+              >
+                <span
+                  ref={fpsDotRef}
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: isSimPaused ? '#C8A24A' : '#1B7A5A' }}
+                />
+                <span ref={fpsTextRef}>60 FPS · 16.7ms</span>
+              </span>
+            </div>
+          </div>
 
           {/* 3D WebGL Gallery Viewport */}
           <div
