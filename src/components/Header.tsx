@@ -172,7 +172,7 @@ export function Header({
             className="hidden h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--zw-forest)] px-2.5 text-[11px] font-semibold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)] md:inline-flex"
           >
             <PrinterIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>Mandate A4</span>
+            <span>{isVi ? 'Ủy Thác A4' : 'Mandate A4'}</span>
           </button>
 
           {/* Keyboard Shortcuts Dialog Trigger (Docked in Masthead — Zero Fixed Bottom Dock Overlap!) */}

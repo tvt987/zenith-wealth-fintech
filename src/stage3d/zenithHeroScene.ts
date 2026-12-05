@@ -239,15 +239,21 @@ function createSignboardTexture(registry: DisposableRegistry): THREE.CanvasTextu
     ctx.lineWidth = 5;
     ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
 
+    const safeMaxWidth = c.width - 96;
     ctx.fillStyle = '#E8D19A';
-    ctx.font = 'bold 34px Georgia, serif';
+    ctx.font = 'bold 25px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('ZENITH ZÜRICH  //  BAHNHOFSTRASSE PRIVATE BANK', c.width / 2, 50);
+    ctx.fillText('ZENITH ZÜRICH  //  BAHNHOFSTRASSE PRIVATE BANK', c.width / 2, 49, safeMaxWidth);
 
     ctx.fillStyle = '#8CCBB0';
-    ctx.font = '600 20px monospace';
-    ctx.fillText('88x88 MARKOWITZ RELIEF  ·  FISTA SIMPLEX  ·  200-PATH GBM HORIZON', c.width / 2, 92);
+    ctx.font = '600 17px monospace';
+    ctx.fillText(
+      '88x88 MARKOWITZ RELIEF  ·  FISTA SIMPLEX  ·  200-PATH GBM HORIZON',
+      c.width / 2,
+      91,
+      safeMaxWidth,
+    );
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -460,7 +466,7 @@ export function buildZenithHeroScene(
   scene.add(bezelInst);
 
   // Rear Zurich Bahnhofstrasse Colonnade (8 fluted pilasters behind hero at z = -5.55)
-  const pilasterGeo = new THREE.CylinderGeometry(0.15, 0.18, 4.8, 26, 4);
+  const pilasterGeo = new THREE.CylinderGeometry(0.15, 0.18, 4.1, 26, 4);
   const pilasterMat = new THREE.MeshStandardMaterial({
     color: '#C7A972',
     map: flutedBronzePbr.map,
@@ -474,7 +480,7 @@ export function buildZenithHeroScene(
   const pilasterInst = new THREE.InstancedMesh(pilasterGeo, pilasterMat, 8);
   for (let i = 0; i < 8; i += 1) {
     const px = -7.0 + (i / 7) * 14.0;
-    dummy.position.set(px, BASE_Y + 2.05, -5.55);
+    dummy.position.set(px, BASE_Y + 1.78, -5.55);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     pilasterInst.setMatrixAt(i, dummy.matrix);
@@ -493,13 +499,13 @@ export function buildZenithHeroScene(
     metalness: 0.12,
   });
   const wainscotMesh = new THREE.Mesh(wainscotGeo, wainscotMat);
-  wainscotMesh.position.set(0, BASE_Y + 4.22, -5.48);
+  wainscotMesh.position.set(0, BASE_Y + 3.62, -5.48);
   scene.add(wainscotMesh);
 
-  // Rule 13 Unobstructed Rear Architectural Bay Signboard Plaque (mounted high at y = 4.22)
+  // Rule 13 Unobstructed Rear Architectural Bay Signboard Plaque (mounted with generous top headroom)
   const signW = 5.8;
   const signH = 0.72;
-  const signCenter = new THREE.Vector3(0, BASE_Y + 4.22, -5.32);
+  const signCenter = new THREE.Vector3(0, BASE_Y + 3.62, -5.32);
   const signGeo = new THREE.PlaneGeometry(signW, signH);
   const signMat = new THREE.MeshStandardMaterial({
     map: signboardTex,
@@ -842,19 +848,40 @@ export function buildZenithHeroScene(
   // 5. Optimal Tangency Beacon & Client Portfolio Active Gimbal Cursor
   // -------------------------------------------------------------------------
   const tangencyGroup = new THREE.Group();
+  const tangencyGemMat = new THREE.MeshStandardMaterial({
+    color: '#F6E2A2',
+    map: champagneGoldPbr.map,
+    normalMap: champagneGoldPbr.normalMap,
+    normalScale: new THREE.Vector2(0.16, 0.16),
+    roughnessMap: champagneGoldPbr.roughnessMap,
+    metalnessMap: champagneGoldPbr.metalnessMap,
+    metalness: 0.62,
+    roughness: 0.15,
+    flatShading: true,
+    emissive: '#10B981',
+    emissiveIntensity: 0.44,
+  });
   const tangencyGem = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.24, 1),
-    bezelMat,
+    new THREE.OctahedronGeometry(0.26, 1),
+    tangencyGemMat,
   );
   tangencyGem.castShadow = true;
   tangencyGem.userData.tvtHeroSubject = true;
   tangencyGroup.add(tangencyGem);
 
-  const tangencySpire = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.022, 0.085, 0.95, 20),
-    pilasterMat,
+  const tangencyHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.35, 0.024, 12, 36),
+    bezelMat,
   );
-  tangencySpire.position.y = -0.48;
+  tangencyHalo.rotation.x = Math.PI / 2;
+  tangencyHalo.userData.tvtHeroSubject = true;
+  tangencyGroup.add(tangencyHalo);
+
+  const tangencySpire = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.024, 0.088, 1.42, 20),
+    bezelMat,
+  );
+  tangencySpire.position.y = -0.71;
   tangencySpire.userData.tvtHeroSubject = true;
   tangencyGroup.add(tangencySpire);
   scene.add(tangencyGroup);
@@ -1100,33 +1127,33 @@ export function buildZenithHeroScene(
   // Camera Framing & State Synchronization
   // -------------------------------------------------------------------------
   const orbit = {
-    azimuth: -0.34,
-    polar: 1.02,
-    radius: 13.4,
-    targetAzimuth: -0.34,
-    targetPolar: 1.02,
-    targetRadius: 13.4,
-    lookAt: new THREE.Vector3(0, 0.52, -0.35),
-    targetLookAt: new THREE.Vector3(0, 0.52, -0.35),
+    azimuth: -0.28,
+    polar: 0.99,
+    radius: 16.0,
+    targetAzimuth: -0.28,
+    targetPolar: 0.99,
+    targetRadius: 16.0,
+    lookAt: new THREE.Vector3(0, 0.36, -0.18),
+    targetLookAt: new THREE.Vector3(0, 0.36, -0.18),
     lastUserInteractMs: 0,
   };
 
   const applyModeFraming = (mode: ZenithStageMode) => {
     if (mode === 'horizon') {
       orbit.targetAzimuth = -0.18;
-      orbit.targetPolar = 1.08;
-      orbit.targetRadius = 14.6;
-      orbit.targetLookAt.set(0.15, 1.35, -0.85);
+      orbit.targetPolar = 1.03;
+      orbit.targetRadius = 16.4;
+      orbit.targetLookAt.set(0.05, 0.85, -0.45);
     } else if (mode === 'cutaway') {
-      orbit.targetAzimuth = 0.36;
-      orbit.targetPolar = 0.88;
-      orbit.targetRadius = 10.6;
-      orbit.targetLookAt.set(0.1, 0.32, -0.3);
+      orbit.targetAzimuth = 0.28;
+      orbit.targetPolar = 0.92;
+      orbit.targetRadius = 14.2;
+      orbit.targetLookAt.set(-0.1, 0.28, -0.15);
     } else {
-      orbit.targetAzimuth = -0.34;
-      orbit.targetPolar = 1.02;
-      orbit.targetRadius = 13.4;
-      orbit.targetLookAt.set(0, 0.52, -0.35);
+      orbit.targetAzimuth = -0.28;
+      orbit.targetPolar = 0.99;
+      orbit.targetRadius = 16.0;
+      orbit.targetLookAt.set(0, 0.36, -0.18);
     }
   };
 
@@ -1272,7 +1299,7 @@ export function buildZenithHeroScene(
     // Sync Tangency Optimal Beacon & Client Portfolio Cursor
     const tXZ = sigmaReturnToWorldXZ(state.tangencyVolPct, state.tangencyReturnPct);
     const tY = evaluateMonolithVertex(state.tangencyVolPct, state.tangencyReturnPct, isRateShock).height;
-    targetTangencyPos.set(tXZ.x, tY + 0.92, tXZ.z);
+    targetTangencyPos.set(tXZ.x, tY + 1.42, tXZ.z);
 
     const cXZ = sigmaReturnToWorldXZ(state.volatilityPct, state.expectedReturnPct);
     const cY = evaluateMonolithVertex(state.volatilityPct, state.expectedReturnPct, isRateShock).height;
@@ -1299,7 +1326,7 @@ export function buildZenithHeroScene(
   syncState(initialState);
   currentTangencyPos.copy(targetTangencyPos);
   tangencyGroup.position.copy(currentTangencyPos);
-  crownRingMesh.position.set(currentTangencyPos.x, currentTangencyPos.y - 0.88, currentTangencyPos.z);
+  crownRingMesh.position.set(currentTangencyPos.x, currentTangencyPos.y - 1.38, currentTangencyPos.z);
   currentCursorPos.copy(targetCursorPos);
   cursorGroup.position.copy(currentCursorPos);
   orbRigs.forEach((rig) => {
@@ -1416,9 +1443,10 @@ export function buildZenithHeroScene(
       currentTangencyPos.z,
     );
     tangencyGem.rotation.y = elapsedSec * 0.9;
+    tangencyHalo.rotation.z = -elapsedSec * 0.75;
     crownRingMesh.position.set(
       currentTangencyPos.x,
-      currentTangencyPos.y - 0.88,
+      currentTangencyPos.y - 1.38,
       currentTangencyPos.z,
     );
 
@@ -1469,7 +1497,7 @@ export function buildZenithHeroScene(
     },
     nudgeZoom(deltaRadius) {
       orbit.lastUserInteractMs = performance.now();
-      orbit.targetRadius = Math.min(19.5, Math.max(8.8, orbit.targetRadius + deltaRadius));
+      orbit.targetRadius = Math.min(21.5, Math.max(11.6, orbit.targetRadius + deltaRadius));
     },
     resetOrbit() {
       orbit.lastUserInteractMs = performance.now();

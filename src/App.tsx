@@ -576,7 +576,9 @@ export default function App() {
                 <div className="zw-card flex min-h-[500px] flex-col items-start justify-between gap-6 rounded-2xl p-6 sm:p-8">
                   <div className="max-w-3xl space-y-2.5">
                     <span className="font-mono-tabular inline-block rounded-full border border-[var(--zw-gold)]/50 bg-[var(--zw-gold-soft)] px-3 py-1 text-[10px] font-bold tracking-[0.14em] text-[var(--zw-gold)]">
-                      ZÜRICH QUANTITATIVE SUITE · DEFERRED ON-DEMAND ENGINE
+                      {locale === 'vi'
+                        ? 'TỔ HỢP ĐỊNH LƯỢNG ZÜRICH · TẢI TRỄ THEO YÊU CẦU'
+                        : 'ZÜRICH QUANTITATIVE SUITE · DEFERRED ON-DEMAND ENGINE'}
                     </span>
                     <h2 className="font-editorial text-2xl font-bold text-[var(--zw-ink)] sm:text-3xl">
                       {locale === 'vi'
@@ -593,7 +595,9 @@ export default function App() {
                   <div className="grid w-full gap-3 sm:grid-cols-3">
                     <div className="rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)] p-4">
                       <div className="font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
-                        01 · FISTA &amp; ZERO-SUM REBALANCE
+                        {locale === 'vi'
+                          ? '01 · TỐI ƯU FISTA & TÁI CÂN BẰNG 0 ₫'
+                          : '01 · FISTA & ZERO-SUM REBALANCE'}
                       </div>
                       <p className="mt-1 text-xs text-[var(--zw-ink-muted)]">
                         {locale === 'vi'
@@ -603,7 +607,9 @@ export default function App() {
                     </div>
                     <div className="rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)] p-4">
                       <div className="font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
-                        02 · 200-PATH GBM &amp; CRISIS REPLAY
+                        {locale === 'vi'
+                          ? '02 · 200 KỊCH BẢN GBM & KHỦNG HOẢNG'
+                          : '02 · 200-PATH GBM & CRISIS REPLAY'}
                       </div>
                       <p className="mt-1 text-xs text-[var(--zw-ink-muted)]">
                         {locale === 'vi'
@@ -613,7 +619,9 @@ export default function App() {
                     </div>
                     <div className="rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)] p-4">
                       <div className="font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
-                        03 · FX HEDGE &amp; ESTATE TRUST
+                        {locale === 'vi'
+                          ? '03 · PHÒNG VỆ TỶ GIÁ & TÍN THÁC GIA TỘC'
+                          : '03 · FX HEDGE & ESTATE TRUST'}
                       </div>
                       <p className="mt-1 text-xs text-[var(--zw-ink-muted)]">
                         {locale === 'vi'

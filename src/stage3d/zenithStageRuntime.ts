@@ -851,7 +851,9 @@ export class ZenithStageRuntime {
     this.camera = camera;
     this.signboardCorners = signboardCorners;
     if (this.lastWidth > 0 && this.lastHeight > 0) {
-      this.camera.aspect = this.lastWidth / this.lastHeight;
+      const aspect = this.lastWidth / this.lastHeight;
+      this.camera.aspect = aspect;
+      this.camera.fov = aspect < 1.25 ? 49 : 36;
       this.camera.updateProjectionMatrix();
     }
     this.renderer.shadowMap.needsUpdate = true;
@@ -868,8 +870,8 @@ export class ZenithStageRuntime {
     this.lastShadowSig = signature;
     this.renderer.shadowMap.needsUpdate = true;
     this.metricsDirty = true;
-    if (this.renderedFrames > 6) {
-      this.perfGuard.skipNextFrames(4);
+    if (this.perfGuard.getSnapshot().sampleCount >= 1) {
+      this.perfGuard.skipNextFrames(2);
     }
   }
 
@@ -892,12 +894,14 @@ export class ZenithStageRuntime {
 
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
-    this.camera.aspect = width / height;
+    const aspect = width / height;
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 1.25 ? 49 : 36;
     this.camera.updateProjectionMatrix();
     this.renderer.shadowMap.needsUpdate = true;
     this.metricsDirty = true;
-    if (this.renderedFrames > 0) {
-      this.perfGuard.skipNextFrames(4);
+    if (this.perfGuard.getSnapshot().sampleCount >= 1) {
+      this.perfGuard.skipNextFrames(2);
     }
     this.onResizeCallback?.(width, height);
   }
@@ -1038,12 +1042,12 @@ export class ZenithStageRuntime {
     const recorded = this.perfGuard.endFrame();
 
     this.renderedFrames += 1;
-    if (this.renderedFrames >= 7) {
+    const snap = this.perfGuard.getSnapshot();
+    if (snap.sampleCount >= 4) {
       this.issueWebGL2Fence(performance.now());
     }
 
     // Publish window.__TVT_STAGE_METRICS__ strictly once sampleCount >= 1
-    const snap = this.perfGuard.getSnapshot();
     if (
       snap.sampleCount >= 1 &&
       (this.metricsDirty ||
@@ -1053,9 +1057,9 @@ export class ZenithStageRuntime {
       this.publishMetricsSnapshot();
     }
 
-    // Fast boot through warmup frames (0..6), then 138ms compositor-friendly SwiftShader pacing
+    // Fast boot through warmup + initial steady window, then 138ms compositor-friendly SwiftShader pacing
     const nextDelay =
-      this.renderTier === 'balanced-swiftshader' && this.renderedFrames >= 7 ? 138 : 0;
+      this.renderTier === 'balanced-swiftshader' && snap.sampleCount >= 4 ? 138 : 0;
     this.scheduleNext(nextDelay);
   };
 

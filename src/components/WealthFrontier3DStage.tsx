@@ -190,6 +190,7 @@ export default function WealthFrontier3DStage({
     'cash-reserve': null,
   });
   const tangencyPillRef = useRef<HTMLDivElement | null>(null);
+  const cursorPillRef = useRef<HTMLDivElement | null>(null);
   const mcP90PillRef = useRef<HTMLDivElement | null>(null);
   const mcP50PillRef = useRef<HTMLDivElement | null>(null);
   const mcP10PillRef = useRef<HTMLDivElement | null>(null);
@@ -476,40 +477,70 @@ export default function WealthFrontier3DStage({
       const orbPositions = sceneHandle.getOrbWorldPositions();
       const modeNow = latestPayloadRef.current.stageMode;
       const showOrbs = modeNow !== 'horizon';
-      const placedOrbPills: Array<{ x: number; y: number }> = [];
+      const placedPills: Array<{ x: number; y: number }> = [];
 
       for (const id of ASSET_IDS) {
-        const pt = projectPoint2D(orbPositions[id], -24);
+        const yOff = id === 'vn-bonds' && modeNow === 'surface' ? -16 : -22;
+        const xNudge = id === 'vn-bonds' && modeNow === 'surface' ? -12 : 0;
+        const pt = projectPoint2D(orbPositions[id], yOff);
         if (showOrbs && pt.ok) {
-          placedOrbPills.push({ x: pt.x, y: pt.y });
-          applyPillPos(orbPillRefs.current[id], true, pt.x, pt.y);
+          let ox = pt.x + xNudge;
+          let oy = pt.y;
+          for (const prev of placedPills) {
+            if (Math.abs(ox - prev.x) < 142 && Math.abs(oy - prev.y) < 36) {
+              oy = oy >= prev.y ? prev.y + 36 : prev.y - 36;
+            }
+          }
+          placedPills.push({ x: ox, y: oy });
+          applyPillPos(orbPillRefs.current[id], true, ox, oy);
         } else {
           applyPillPos(orbPillRefs.current[id], false, 0, 0);
         }
       }
 
-      const tangencyPt = projectPoint2D(sceneHandle.getTangencyWorldPosition(), -24);
+      const tangencyPt = projectPoint2D(sceneHandle.getTangencyWorldPosition(), -28);
       if (modeNow === 'surface' && tangencyPt.ok) {
-        let tx = tangencyPt.x;
+        let tx = tangencyPt.x + 22;
         let ty = tangencyPt.y;
-        for (const op of placedOrbPills) {
-          if (Math.abs(tx - op.x) < 126 && Math.abs(ty - op.y) < 25) {
-            ty = op.y - 26;
+        for (let pass = 0; pass < 2; pass += 1) {
+          for (const op of placedPills) {
+            if (Math.abs(tx - op.x) < 154 && Math.abs(ty - op.y) < 40) {
+              ty = Math.min(ty, op.y - 40);
+            }
           }
         }
+        placedPills.push({ x: tx, y: ty });
         applyPillPos(tangencyPillRef.current, true, tx, ty);
       } else {
         applyPillPos(tangencyPillRef.current, false, 0, 0);
       }
 
+      const cursorPt = projectPoint2D(sceneHandle.getCursorWorldPosition(), -24);
+      if (modeNow === 'surface' && cursorPt.ok) {
+        let kx = cursorPt.x;
+        let ky = cursorPt.y;
+        for (const op of placedPills) {
+          if (Math.abs(kx - op.x) < 146 && Math.abs(ky - op.y) < 38) {
+            ky = ky <= op.y ? op.y - 38 : op.y + 38;
+          }
+        }
+        placedPills.push({ x: kx, y: ky });
+        applyPillPos(cursorPillRef.current, true, kx, ky);
+      } else {
+        applyPillPos(cursorPillRef.current, false, 0, 0);
+      }
+
       const mcTerms = sceneHandle.getMcTerminalPositions();
       const showMcPills = modeNow === 'horizon';
-      const p90 = projectPoint2D(mcTerms.p90, -14);
+      const p90 = projectPoint2D(mcTerms.p90, -16);
       const p50 = projectPoint2D(mcTerms.p50, 0);
-      const p10 = projectPoint2D(mcTerms.p10, 14);
-      applyPillPos(mcP90PillRef.current, showMcPills && p90.ok, p90.x, p90.y);
-      applyPillPos(mcP50PillRef.current, showMcPills && p50.ok, p50.x, p50.y);
-      applyPillPos(mcP10PillRef.current, showMcPills && p10.ok, p10.x, p10.y);
+      const p10 = projectPoint2D(mcTerms.p10, 16);
+      const y90 = p90.y;
+      const y50 = Math.max(p50.y, y90 + 32);
+      const y10 = Math.max(p10.y, y50 + 32);
+      applyPillPos(mcP90PillRef.current, showMcPills && p90.ok, p90.x, y90);
+      applyPillPos(mcP50PillRef.current, showMcPills && p50.ok, p50.x, y50);
+      applyPillPos(mcP10PillRef.current, showMcPills && p10.ok, p10.x, y10);
     });
 
     return () => {
@@ -768,7 +799,7 @@ export default function WealthFrontier3DStage({
                     >
                       <span>{isVi ? orb.labelVi : orb.labelEn}</span>
                       <span className="ml-1.5 font-bold text-[#A67C2E] dark:text-[#D4AE5E]">
-                        {`${wPct}%${pinned ? ' [PIN]' : ''}`}
+                        {`${wPct}%${pinned ? (isVi ? ' [GHIM]' : ' [PIN]') : ''}`}
                       </span>
                     </div>
                   );
@@ -779,7 +810,19 @@ export default function WealthFrontier3DStage({
                   style={{ opacity: 0 }}
                   className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#C8A253] bg-[#0F5132]/96 px-2.5 py-0.5 font-mono-tabular text-[9.5px] font-bold text-[#F6F4EE] shadow-xs"
                 >
-                  {`FISTA TANGENCY · SR ${fistaTangency.sharpeRatio.toFixed(2)}`}
+                  {isVi
+                    ? `TIẾP TUYẾN FISTA · SR ${fistaTangency.sharpeRatio.toFixed(2)}`
+                    : `FISTA TANGENCY · SR ${fistaTangency.sharpeRatio.toFixed(2)}`}
+                </div>
+
+                <div
+                  ref={cursorPillRef}
+                  style={{ opacity: 0 }}
+                  className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#108558] bg-[#FCFBF8]/95 px-2 py-0.5 font-mono-tabular text-[9.5px] font-bold text-[#0F5132] shadow-xs dark:border-[#34D399]/75 dark:bg-[#0D1513]/95 dark:text-[#34D399]"
+                >
+                  {isVi
+                    ? `DANH MỤC · SR ${portfolioMetrics.sharpeRatio.toFixed(2)}`
+                    : `PORTFOLIO · SR ${portfolioMetrics.sharpeRatio.toFixed(2)}`}
                 </div>
 
                 <div
@@ -787,21 +830,21 @@ export default function WealthFrontier3DStage({
                   style={{ opacity: 0 }}
                   className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#108558] bg-[#FCFBF8]/95 px-2 py-0.5 font-mono-tabular text-[10px] font-bold text-[#0F5132] dark:bg-[#0D1513]/95 dark:text-[#34D399]"
                 >
-                  {`20Y P90 ${formatCompactCurrency(simulation.finalPoint.p90Real, currency, locale)}`}
+                  {`${isVi ? '20N P90' : '20Y P90'} ${formatCompactCurrency(simulation.finalPoint.p90Real, currency, locale)}`}
                 </div>
                 <div
                   ref={mcP50PillRef}
                   style={{ opacity: 0 }}
                   className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#C8A253] bg-[#0F5132]/95 px-2 py-0.5 font-mono-tabular text-[10px] font-bold text-[#F6F4EE]"
                 >
-                  {`20Y P50 ${formatCompactCurrency(simulation.finalPoint.p50Real, currency, locale)}`}
+                  {`${isVi ? '20N P50' : '20Y P50'} ${formatCompactCurrency(simulation.finalPoint.p50Real, currency, locale)}`}
                 </div>
                 <div
                   ref={mcP10PillRef}
                   style={{ opacity: 0 }}
                   className="absolute left-0 top-0 whitespace-nowrap rounded-full border border-[#B87333] bg-[#FCFBF8]/95 px-2 py-0.5 font-mono-tabular text-[10px] font-bold text-[#9A5B22] dark:bg-[#0D1513]/95 dark:text-[#E5B869]"
                 >
-                  {`20Y P10 ${formatCompactCurrency(simulation.finalPoint.p10Real, currency, locale)}`}
+                  {`${isVi ? '20N P10' : '20Y P10'} ${formatCompactCurrency(simulation.finalPoint.p10Real, currency, locale)}`}
                 </div>
               </div>
 
@@ -890,14 +933,16 @@ export default function WealthFrontier3DStage({
                     <div className="mt-1 flex items-center justify-between gap-1 font-mono-tabular text-[9.5px] text-[var(--zw-ink-muted)]">
                       <span>{orb.ticker}</span>
                       {pinned ? (
-                        <span className="font-bold text-[#A67C2E] dark:text-[#D4AE5E]">PINNED</span>
+                        <span className="font-bold text-[#A67C2E] dark:text-[#D4AE5E]">
+                          {isVi ? 'ĐÃ GHIM' : 'PINNED'}
+                        </span>
                       ) : rebalanceFlared && deltaVnd !== 0 ? (
                         <span
                           className={`font-bold ${
                             deltaVnd > 0 ? 'text-[var(--zw-emerald)]' : 'text-[var(--zw-crimson)]'
                           }`}
                         >
-                          {deltaVnd > 0 ? 'BUY' : 'SELL'}
+                          {deltaVnd > 0 ? (isVi ? 'MUA' : 'BUY') : isVi ? 'BÁN' : 'SELL'}
                         </span>
                       ) : (
                         <span>{`σ ${orb.baseVolPct}%`}</span>
@@ -920,7 +965,9 @@ export default function WealthFrontier3DStage({
                 <div>
                   <div className="font-mono-tabular flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] text-[var(--zw-gold)]">
                     <LandmarkIcon className="h-3.5 w-3.5 shrink-0" />
-                    <span>ZÜRICH BAHNHOFSTRASSE DESK</span>
+                    <span>
+                      {isVi ? 'BÀN TƯ VẤN ZÜRICH BAHNHOFSTRASSE' : 'ZÜRICH BAHNHOFSTRASSE DESK'}
+                    </span>
                   </div>
                   <h1 className="font-editorial mt-0.5 text-[22px] leading-tight font-bold text-[var(--zw-ink)]">
                     {isVi

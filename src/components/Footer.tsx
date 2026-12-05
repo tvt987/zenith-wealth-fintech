@@ -21,7 +21,9 @@ export function Footer({ locale }: FooterProps) {
                   ZENITH WEALTH
                 </div>
                 <div className="font-mono-tabular text-[10px] tracking-[0.16em] text-[var(--zw-ink-muted)]">
-                  ZÜRICH BAHNHOFSTRASSE · SAIGON PRIVATE DESK
+                  {isVi
+                    ? 'ZÜRICH BAHNHOFSTRASSE · BÀN TƯ VẤN SÀI GÒN'
+                    : 'ZÜRICH BAHNHOFSTRASSE · SAIGON PRIVATE DESK'}
                 </div>
               </div>
             </div>
@@ -34,7 +36,7 @@ export function Footer({ locale }: FooterProps) {
 
           <div className="space-y-2 md:col-span-3">
             <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-wider text-[var(--zw-gold)]">
-              Private Desk VietQR Settlement
+              {isVi ? 'Thanh Toán VietQR Bàn Ủy Thác' : 'Private Desk VietQR Settlement'}
             </div>
             <div className="space-y-1 font-mono-tabular text-xs text-[var(--zw-ink-muted)]">
               <div>{`${MBBANK_CONFIG.bankName} · BIN ${MBBANK_CONFIG.bankBin}`}</div>
@@ -47,11 +49,13 @@ export function Footer({ locale }: FooterProps) {
 
           <div className="space-y-2 md:col-span-3">
             <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-wider text-[var(--zw-gold)]">
-              Quantitative Desks
+              {isVi ? 'Văn Phòng Định Lượng' : 'Quantitative Desks'}
             </div>
             <div className="space-y-1 text-xs text-[var(--zw-ink-muted)]">
-              <div>Zurich · Bahnhofstrasse Gallery</div>
-              <div>Ho Chi Minh City · District 1</div>
+              <div>
+                {isVi ? 'Zürich · Phòng Trưng Bày Bahnhofstrasse' : 'Zurich · Bahnhofstrasse Gallery'}
+              </div>
+              <div>{isVi ? 'TP. Hồ Chí Minh · Quận 1' : 'Ho Chi Minh City · District 1'}</div>
               <div className="font-mono-tabular text-[11px] text-[var(--zw-ink)]">
                 tinhkun102@gmail.com
               </div>
