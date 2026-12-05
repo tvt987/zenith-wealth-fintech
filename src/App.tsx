@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AdvisoryTier,
   AssetClassId,
@@ -123,16 +123,30 @@ export default function App() {
     persistSavedPlans(savedPlans);
   }, [savedPlans]);
 
-  // One-way passive scroll latch to mount deferred workbench-deep chunk cleanly on user scroll
+  // Wave 14 Anti-Lag: idle prefetch AFTER T=0 paint + 280ms post-scroll settle mount via startTransition
   useEffect(() => {
     if (workbenchUnlocked) return;
+    let settleTimer = 0;
+    const prefetchTimer = window.setTimeout(() => {
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+      const run = () => { void import('./components/WorkbenchDeepSuite').catch(() => {}); };
+      if (ric) ric(run, { timeout: 2400 });
+      else run();
+    }, 1800);
     const onScroll = () => {
       if (window.scrollY > 24) {
-        setWorkbenchUnlocked(true);
+        if (settleTimer) window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          startTransition(() => setWorkbenchUnlocked(true));
+        }, 280);
       }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.clearTimeout(prefetchTimer);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, [workbenchUnlocked]);
 
   // Wave 13 Tamper-Evident ?replay=<token> Hydration on Boot
