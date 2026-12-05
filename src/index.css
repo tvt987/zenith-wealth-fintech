@@ -3,99 +3,90 @@
 
 @layer base {
   :root {
-    --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-serif: 'Cormorant Garamond', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 
-    /* Swiss Private Banking Editorial Daylight (Default) */
-    --zw-bg: #F7F5F0;
-    --zw-surface: #FFFFFF;
-    --zw-surface-elevated: #F1EDE4;
-    --zw-border: #E5E0D5;
-    --zw-border-strong: #D2CBB9;
-    --zw-ink: #141918;
-    --zw-ink-muted: #525B58;
+    /* Zurich Bahnhofstrasse Private Bank Daylight (Default) */
+    --zw-bg: #F6F4EE;
+    --zw-surface: #FCFBF8;
+    --zw-surface-elevated: #EFEBE1;
+    --zw-border: #E3DDD0;
+    --zw-border-strong: #CEC6B4;
+    --zw-ink: #141A18;
+    --zw-ink-muted: #505A56;
 
-    --zw-forest: #0B3D2E;
-    --zw-forest-hover: #13523F;
-    --zw-forest-soft: rgba(11, 61, 46, 0.08);
+    --zw-forest: #0F5132;
+    --zw-forest-hover: #146640;
+    --zw-forest-soft: rgba(15, 81, 50, 0.085);
     --zw-forest-ink: #FFFFFF;
 
-    --zw-gold: #A67C2E;
-    --zw-gold-soft: rgba(166, 124, 46, 0.11);
+    --zw-gold: #A47B2B;
+    --zw-gold-soft: rgba(200, 162, 83, 0.14);
 
-    --zw-emerald: #0B5E42;
+    --zw-emerald: #0F5132;
     --zw-cyan: #0F5E72;
     --zw-crimson: #B4233C;
-    --zw-amber: #A67C2E;
+    --zw-amber: #A47B2B;
     --zw-violet: #5B4399;
 
-    --zw-shadow-card: 0 1px 2px rgba(20, 25, 24, 0.04), 0 10px 28px -16px rgba(20, 25, 24, 0.09);
-    --zw-shadow-elevated: 0 2px 6px rgba(20, 25, 24, 0.05), 0 20px 40px -22px rgba(11, 61, 46, 0.14);
-    --zw-svg-badge-bg: #FFFFFF;
-    --zw-svg-ring-stroke: #FFFFFF;
+    --zw-shadow-card: 0 1px 2px rgba(20, 26, 24, 0.04), 0 10px 28px -16px rgba(20, 26, 24, 0.09);
+    --zw-shadow-elevated: 0 2px 6px rgba(20, 26, 24, 0.05), 0 20px 40px -22px rgba(15, 81, 50, 0.14);
+    --zw-svg-badge-bg: #FCFBF8;
+    --zw-svg-ring-stroke: #FCFBF8;
   }
 
-  /* Optional Dark Sovereign Vault Theme */
+  /* Obsidian Night Bullion Vault Theme */
   .dark {
-    --zw-bg: #080C0B;
-    --zw-surface: #0F1513;
-    --zw-surface-elevated: #161F1C;
-    --zw-border: #22302B;
-    --zw-border-strong: #31453E;
+    --zw-bg: #080D0C;
+    --zw-surface: #0E1614;
+    --zw-surface-elevated: #15201D;
+    --zw-border: #22322D;
+    --zw-border-strong: #314740;
     --zw-ink: #F5F2EA;
-    --zw-ink-muted: #98A6A1;
+    --zw-ink-muted: #98A8A2;
 
-    --zw-forest: #17694F;
-    --zw-forest-hover: #1E7F61;
-    --zw-forest-soft: rgba(23, 105, 79, 0.22);
+    --zw-forest: #176B4C;
+    --zw-forest-hover: #1E825D;
+    --zw-forest-soft: rgba(23, 107, 76, 0.22);
     --zw-forest-ink: #F5F2EA;
 
-    --zw-gold: #D4AE5E;
-    --zw-gold-soft: rgba(212, 174, 94, 0.15);
+    --zw-gold: #C8A253;
+    --zw-gold-soft: rgba(200, 162, 83, 0.16);
 
-    --zw-emerald: #22C58B;
+    --zw-emerald: #28C388;
     --zw-cyan: #38BDF8;
     --zw-crimson: #FB7185;
-    --zw-amber: #E2B95F;
+    --zw-amber: #DFB55B;
     --zw-violet: #A78BFA;
 
     --zw-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px -18px rgba(0, 0, 0, 0.6);
     --zw-shadow-elevated: 0 4px 12px rgba(0, 0, 0, 0.45), 0 22px 48px -22px rgba(0, 0, 0, 0.72);
-    --zw-svg-badge-bg: #0F1513;
-    --zw-svg-ring-stroke: #080C0B;
+    --zw-svg-badge-bg: #0E1614;
+    --zw-svg-ring-stroke: #080D0C;
   }
 
+  /* Rule 12 Strict Native Scroll Compliance: overflow-x: clip ONLY, zero smooth/overscroll-contain traps */
   html {
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
-    overscroll-behavior: contain;
     background-color: var(--zw-bg);
     color: var(--zw-ink);
     overflow-x: clip;
-    --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   body {
     margin: 0;
-    overscroll-behavior: contain;
     background-color: var(--zw-bg);
     color: var(--zw-ink);
     overflow-x: clip;
-    transition: background-color 260ms cubic-bezier(0.22, 1, 0.36, 1), color 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-main > section:not(:first-of-type) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
+.scroll-contain {
+  overscroll-behavior: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto !important;
-  }
-
   *,
   *::before,
   *::after {
@@ -115,18 +106,17 @@ main > section:not(:first-of-type) {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle Swiss architectural paper ledger pattern */
 .vault-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(11, 61, 46, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(11, 61, 46, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgba(15, 81, 50, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 81, 50, 0.032) 1px, transparent 1px);
   background-size: 56px 56px;
 }
 
 .dark .vault-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(212, 174, 94, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(212, 174, 94, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(200, 162, 83, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(200, 162, 83, 0.045) 1px, transparent 1px);
 }
 
 .zw-card {
@@ -140,7 +130,6 @@ main > section:not(:first-of-type) {
   border: 1px solid var(--zw-border);
 }
 
-/* Swiss Horology precision range slider */
 input[type='range'].zw-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -159,19 +148,13 @@ input[type='range'].zw-slider::-webkit-slider-thumb {
   border-radius: 999px;
   background: var(--zw-forest);
   border: 2px solid var(--zw-surface);
-  box-shadow: 0 0 0 1.5px var(--zw-gold), 0 2px 5px rgba(20, 25, 24, 0.18);
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  box-shadow: 0 0 0 1.5px var(--zw-gold), 0 2px 5px rgba(20, 26, 24, 0.18);
 }
 
 .dark input[type='range'].zw-slider::-webkit-slider-thumb {
-  background: #D4AE5E;
-  border: 2px solid #080C0B;
-  box-shadow: 0 0 0 2px rgba(212, 174, 94, 0.28);
-}
-
-input[type='range'].zw-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
-  box-shadow: 0 0 0 3.5px var(--zw-gold-soft), 0 2px 6px rgba(11, 61, 46, 0.25);
+  background: #C8A253;
+  border: 2px solid #080D0C;
+  box-shadow: 0 0 0 2px rgba(200, 162, 83, 0.28);
 }
 
 input[type='range'].zw-slider::-moz-range-thumb {
@@ -180,17 +163,15 @@ input[type='range'].zw-slider::-moz-range-thumb {
   border-radius: 999px;
   background: var(--zw-forest);
   border: 2px solid var(--zw-surface);
-  box-shadow: 0 0 0 1.5px var(--zw-gold), 0 2px 5px rgba(20, 25, 24, 0.18);
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  box-shadow: 0 0 0 1.5px var(--zw-gold), 0 2px 5px rgba(20, 26, 24, 0.18);
 }
 
 .dark input[type='range'].zw-slider::-moz-range-thumb {
-  background: #D4AE5E;
-  border: 2px solid #080C0B;
-  box-shadow: 0 0 0 2px rgba(212, 174, 94, 0.28);
+  background: #C8A253;
+  border: 2px solid #080D0C;
+  box-shadow: 0 0 0 2px rgba(200, 162, 83, 0.28);
 }
 
-/* Printable A4 Wealth Blueprint */
 .print-only {
   display: none;
 }
@@ -204,7 +185,7 @@ input[type='range'].zw-slider::-moz-range-thumb {
   html,
   body {
     background: #ffffff !important;
-    color: #141918 !important;
+    color: #141A18 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

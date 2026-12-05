@@ -105,6 +105,155 @@ export function computeFireTargetReal(
   return (Math.max(0, monthlyRetirementExpenseVnd) * 12) / safeRate;
 }
 
+/**
+ * Exact closed-form Real & Inflation-Adjusted FIRE Corpus:
+ * FIRE_real = (annual_expense * (1 + inflation)^years) / safe_withdrawal_rate
+ */
+export function computeRealFireCorpus(
+  annualExpenseVnd: number,
+  annualInflationPct: number,
+  horizonYears: number,
+  safeWithdrawalRatePct: number,
+): {
+  fireBaseRealVnd: number;
+  fireInflationAdjustedVnd: number;
+  inflationMultiplier: number;
+} {
+  const swr = Math.max(0.005, safeWithdrawalRatePct / 100);
+  const infl = Math.max(0, annualInflationPct / 100);
+  const yrs = Math.max(0, horizonYears);
+  const multiplier = Math.pow(1 + infl, yrs);
+  const baseReal = Math.max(0, annualExpenseVnd) / swr;
+  const adjusted = (Math.max(0, annualExpenseVnd) * multiplier) / swr;
+  return {
+    fireBaseRealVnd: Number(baseReal.toFixed(2)),
+    fireInflationAdjustedVnd: Number(adjusted.toFixed(2)),
+    inflationMultiplier: Number(multiplier.toFixed(8)),
+  };
+}
+
+/**
+ * Closed-form Geometric Brownian Motion log-normal drift invariant:
+ * median(S_t) = S_0 * exp((mu - 0.5 * sigma^2) * t), E[S_t] = S_0 * exp(mu * t).
+ */
+export function computeClosedFormGbmDrift(
+  initialCapitalVnd: number,
+  expectedReturnPct: number,
+  volatilityPct: number,
+  years: number,
+): {
+  logDriftFactor: number;
+  closedFormMedianVnd: number;
+  closedFormMeanVnd: number;
+} {
+  const mu = expectedReturnPct / 100;
+  const sigma = volatilityPct / 100;
+  const t = Math.max(0, years);
+  const logDriftFactor = Math.exp((mu - 0.5 * sigma * sigma) * t);
+  const meanFactor = Math.exp(mu * t);
+  return {
+    logDriftFactor: Number(logDriftFactor.toFixed(10)),
+    closedFormMedianVnd: Number((initialCapitalVnd * logDriftFactor).toFixed(2)),
+    closedFormMeanVnd: Number((initialCapitalVnd * meanFactor).toFixed(2)),
+  };
+}
+
+/**
+ * Cross-language bit-identical SplitMix32 200-path GBM Quantile Engine
+ * shared between TypeScript Vitest, 3D Monte Carlo Wealth Fan, and Python FastAPI pytest.
+ */
+export function runSplitMixGbm200Quantiles(params: {
+  initialCapitalVnd: number;
+  monthlyContributionVnd: number;
+  expectedReturnPct: number;
+  volatilityPct: number;
+  annualInflationPct: number;
+  horizonYears: number;
+  pathsCount?: number;
+  seed?: number;
+}): {
+  pathsCount: number;
+  horizonYears: number;
+  seed: number;
+  pathsMatrixNominal: Float64Array[];
+  quantiles: Array<{
+    year: number;
+    p10Nominal: number;
+    p50Nominal: number;
+    p90Nominal: number;
+    p10Real: number;
+    p50Real: number;
+    p90Real: number;
+  }>;
+} {
+  const pathsCount = Math.max(20, Math.min(1000, Math.trunc(params.pathsCount ?? 200)));
+  const horizonYears = Math.max(1, Math.min(45, Math.trunc(params.horizonYears)));
+  let state = (Math.trunc(params.seed ?? DEFAULT_MONTE_CARLO_SEED) >>> 0);
+
+  const nextU01 = (): number => {
+    state = (state + 0x9e3779b9) >>> 0;
+    let z = Math.imul(state ^ (state >>> 16), 0x85ebca6b) >>> 0;
+    z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35) >>> 0;
+    const u32 = (z ^ (z >>> 16)) >>> 0;
+    return u32 / 4294967296;
+  };
+
+  const nextStdNormal = (): number => {
+    const u1 = Math.max(1e-12, nextU01());
+    const u2 = nextU01();
+    return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+  };
+
+  const mu = params.expectedReturnPct / 100;
+  const sigma = params.volatilityPct / 100;
+  const dt = 1 / 12;
+  const driftM = (mu - 0.5 * sigma * sigma) * dt;
+  const volM = sigma * Math.sqrt(dt);
+
+  const yearBuckets: Float64Array[] = Array.from(
+    { length: horizonYears + 1 },
+    () => new Float64Array(pathsCount),
+  );
+
+  for (let p = 0; p < pathsCount; p += 1) {
+    let w = Math.max(0, params.initialCapitalVnd);
+    yearBuckets[0][p] = w;
+    for (let y = 1; y <= horizonYears; y += 1) {
+      for (let m = 0; m < 12; m += 1) {
+        const z = nextStdNormal();
+        w = Math.max(0, w * Math.exp(driftM + volM * z) + params.monthlyContributionVnd);
+      }
+      yearBuckets[y][p] = w;
+    }
+  }
+
+  const quantiles = [];
+  for (let y = 0; y <= horizonYears; y += 1) {
+    const sorted = Array.from(yearBuckets[y]).sort((a, b) => a - b);
+    const p10N = quantileSorted(sorted, 0.1);
+    const p50N = quantileSorted(sorted, 0.5);
+    const p90N = quantileSorted(sorted, 0.9);
+    const inflFactor = Math.pow(1 + params.annualInflationPct / 100, y);
+    quantiles.push({
+      year: y,
+      p10Nominal: Number(p10N.toFixed(2)),
+      p50Nominal: Number(p50N.toFixed(2)),
+      p90Nominal: Number(p90N.toFixed(2)),
+      p10Real: Number((p10N / inflFactor).toFixed(2)),
+      p50Real: Number((p50N / inflFactor).toFixed(2)),
+      p90Real: Number((p90N / inflFactor).toFixed(2)),
+    });
+  }
+
+  return {
+    pathsCount,
+    horizonYears,
+    seed: Math.trunc(params.seed ?? DEFAULT_MONTE_CARLO_SEED) >>> 0,
+    pathsMatrixNominal: yearBuckets,
+    quantiles,
+  };
+}
+
 export function findExactFireYear(
   series: readonly YearlyPercentilePoint[],
   selector: (pt: YearlyPercentilePoint) => number,

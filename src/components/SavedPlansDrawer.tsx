@@ -42,7 +42,7 @@ export function SavedPlansDrawer({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex justify-end bg-[#070a0f]/75 backdrop-blur-sm"
+      className="no-print fixed inset-0 z-50 flex justify-end bg-[#070a0f]/82"
       role="dialog"
       aria-modal="true"
       aria-label={t.plansDrawerTitle}

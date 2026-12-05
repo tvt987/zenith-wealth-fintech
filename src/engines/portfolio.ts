@@ -583,3 +583,145 @@ export function applyRebalanceToHoldings(summary: RebalanceSummary): HoldingsMap
   });
   return next;
 }
+
+/**
+ * Canonical 6-decimal weight normalization identical to FastAPI _canonicalize_weight_dict.
+ */
+export function canonicalizeDecimalWeights(
+  rawWeights: Record<AssetClassId, number>,
+): Record<AssetClassId, number> {
+  const clipped = ASSET_IDS.map((id) => Math.max(0, Number(rawWeights[id] ?? 0)));
+  const total = clipped.reduce((a, b) => a + b, 0);
+  const scaled =
+    total <= 0 ? ASSET_IDS.map(() => 1 / ASSET_IDS.length) : clipped.map((x) => x / total);
+
+  const rounded = scaled.map((x) => Number(x.toFixed(6)));
+  const sumRounded = rounded.reduce((a, b) => a + b, 0);
+  const diff = Number((1 - sumRounded).toFixed(6));
+  if (Math.abs(diff) > 0) {
+    let anchorIdx = 0;
+    for (let i = 1; i < scaled.length; i += 1) {
+      if (scaled[i] > scaled[anchorIdx]) anchorIdx = i;
+    }
+    rounded[anchorIdx] = Number(Math.max(0, rounded[anchorIdx] + diff).toFixed(6));
+  }
+
+  return {
+    'equity-etf': rounded[0],
+    'tech-ai': rounded[1],
+    'vn-bonds': rounded[2],
+    'gold-commodities': rounded[3],
+    'cash-reserve': rounded[4],
+  };
+}
+
+export interface CanonicalRebalanceTicket {
+  assetId: AssetClassId;
+  ticker: string;
+  currentAmountVnd: number;
+  currentWeight: number;
+  targetWeight: number;
+  targetAmountVnd: number;
+  deltaVnd: number;
+  driftPct: number;
+  action: 'BUY' | 'SELL' | 'HOLD';
+}
+
+export interface CanonicalRebalanceResponse {
+  totalPortfolioVnd: number;
+  totalBuyVnd: number;
+  totalSellVnd: number;
+  netDeltaVnd: number;
+  maxAbsDriftPct: number;
+  turnoverPct: number;
+  normalizedTargetWeights: Record<AssetClassId, number>;
+  tickets: CanonicalRebalanceTicket[];
+}
+
+/**
+ * Cross-language bit-identical Zero-Sum VND Rebalancer matching FastAPI compute_rebalance.
+ * Strictly guarantees sum(deltaVnd) === 0 VND and totalBuyVnd === totalSellVnd.
+ */
+export function computeCanonicalZeroSumRebalance(
+  currentHoldings: HoldingsMap,
+  targetWeights: Record<AssetClassId, number>,
+  minTradeVnd = 500_000,
+): CanonicalRebalanceResponse {
+  const holdings: HoldingsMap = {
+    'equity-etf': Math.max(0, Math.trunc(currentHoldings['equity-etf'] ?? 0)),
+    'tech-ai': Math.max(0, Math.trunc(currentHoldings['tech-ai'] ?? 0)),
+    'vn-bonds': Math.max(0, Math.trunc(currentHoldings['vn-bonds'] ?? 0)),
+    'gold-commodities': Math.max(0, Math.trunc(currentHoldings['gold-commodities'] ?? 0)),
+    'cash-reserve': Math.max(0, Math.trunc(currentHoldings['cash-reserve'] ?? 0)),
+  };
+  const normWeights = canonicalizeDecimalWeights(targetWeights);
+  const totalPortfolio = ASSET_IDS.reduce((acc, id) => acc + holdings[id], 0);
+
+  const rawTargets: Record<AssetClassId, number> = {
+    'equity-etf': Math.floor(totalPortfolio * normWeights['equity-etf'] + 0.5),
+    'tech-ai': Math.floor(totalPortfolio * normWeights['tech-ai'] + 0.5),
+    'vn-bonds': Math.floor(totalPortfolio * normWeights['vn-bonds'] + 0.5),
+    'gold-commodities': Math.floor(totalPortfolio * normWeights['gold-commodities'] + 0.5),
+    'cash-reserve': Math.floor(totalPortfolio * normWeights['cash-reserve'] + 0.5),
+  };
+
+  const targetSum = ASSET_IDS.reduce((acc, id) => acc + rawTargets[id], 0);
+  const residual = totalPortfolio - targetSum;
+  if (residual !== 0) {
+    let anchorAsset: AssetClassId = ASSET_IDS[0];
+    for (const id of ASSET_IDS) {
+      if (normWeights[id] > normWeights[anchorAsset]) {
+        anchorAsset = id;
+      }
+    }
+    rawTargets[anchorAsset] += residual;
+  }
+
+  let totalBuy = 0;
+  let totalSell = 0;
+  let maxAbsDrift = 0;
+
+  const tickets: CanonicalRebalanceTicket[] = ASSET_CLASSES.map((spec) => {
+    const id = spec.id;
+    const currAmt = holdings[id];
+    const tgtAmt = rawTargets[id];
+    const currW = totalPortfolio > 0 ? currAmt / totalPortfolio : 0;
+    const tgtW = normWeights[id];
+    const delta = tgtAmt - currAmt;
+    const driftPct = Number(((currW - tgtW) * 100).toFixed(2));
+    if (Math.abs(driftPct) > maxAbsDrift) maxAbsDrift = Math.abs(driftPct);
+
+    if (delta > 0) totalBuy += delta;
+    else if (delta < 0) totalSell += Math.abs(delta);
+
+    const action: 'BUY' | 'SELL' | 'HOLD' =
+      Math.abs(delta) < minTradeVnd ? 'HOLD' : delta > 0 ? 'BUY' : 'SELL';
+
+    return {
+      assetId: id,
+      ticker: spec.ticker,
+      currentAmountVnd: currAmt,
+      currentWeight: Number(currW.toFixed(6)),
+      targetWeight: tgtW,
+      targetAmountVnd: tgtAmt,
+      deltaVnd: delta,
+      driftPct,
+      action,
+    };
+  });
+
+  const netDelta = tickets.reduce((acc, t) => acc + t.deltaVnd, 0);
+  const turnoverPct =
+    totalPortfolio > 0 ? Number(((totalBuy / totalPortfolio) * 100).toFixed(2)) : 0;
+
+  return {
+    totalPortfolioVnd: totalPortfolio,
+    totalBuyVnd: totalBuy,
+    totalSellVnd: totalSell,
+    netDeltaVnd: netDelta,
+    maxAbsDriftPct: Number(maxAbsDrift.toFixed(2)),
+    turnoverPct,
+    normalizedTargetWeights: normWeights,
+    tickets,
+  };
+}

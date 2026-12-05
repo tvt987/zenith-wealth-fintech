@@ -589,7 +589,7 @@ def compute_rebalance(req: RebalanceRequest) -> RebalanceResponse:
 
     total_portfolio = sum(holdings.values())
     raw_targets: dict[AssetId, int] = {
-        a: int(round(total_portfolio * norm_weights[a])) for a in ASSET_ORDER
+        a: int(math.floor(total_portfolio * norm_weights[a] + 0.5)) for a in ASSET_ORDER
     }
 
     # Reconcile integer rounding residual on highest-weight asset to guarantee exact sum == total_portfolio
@@ -1328,3 +1328,312 @@ def compute_estate_transfer(req: EstateTransferRequest) -> EstateTransferRespons
         trust_net_nominal_return_pct=round(trust_net_rate * 100.0, 2),
         series=series,
     )
+
+
+# ---------------------------------------------------------------------------
+# 6. Cross-Language Golden Vector Parity Primitives (Wave 11 / Wave 13)
+# ---------------------------------------------------------------------------
+
+
+def project_onto_sum_simplex(v: list[float] | np.ndarray, target_sum: float = 1.0) -> list[float]:
+    """Exact Euclidean projection onto { w_i >= 0, sum(w_i) = target_sum } (Duchi et al., 2008)."""
+    arr = [float(x) for x in v]
+    safe_sum = max(0.0, float(target_sum))
+    if safe_sum == 0.0 or len(arr) == 0:
+        return [0.0 for _ in arr]
+    sorted_v = sorted(arr, reverse=True)
+    cum_sum = 0.0
+    rho = 0
+    for i, val in enumerate(sorted_v):
+        cum_sum += val
+        threshold = (cum_sum - safe_sum) / float(i + 1)
+        if val - threshold > 0.0:
+            rho = i
+    rho_sum = sum(sorted_v[: rho + 1])
+    theta = (rho_sum - safe_sum) / float(rho + 1)
+    return [max(0.0, x - theta) for x in arr]
+
+
+def project_onto_capped_cash_simplex(
+    v: list[float] | np.ndarray,
+    max_cash_weight: float = 0.15,
+) -> list[float]:
+    """Exact Euclidean projection onto { w_i >= 0, sum(w_i) === 1.0, w_cash <= max_cash_weight }."""
+    arr = [float(x) for x in v]
+    cap = min(1.0, max(0.0, float(max_cash_weight)))
+    cash_idx = ASSET_ORDER.index("cash-reserve")
+    unconstrained = project_onto_sum_simplex(arr, 1.0)
+    if unconstrained[cash_idx] <= cap + 1e-12:
+        return unconstrained
+    remainder = 1.0 - cap
+    non_cash = [val for idx, val in enumerate(arr) if idx != cash_idx]
+    proj_non_cash = project_onto_sum_simplex(non_cash, remainder)
+    out = [0.0] * len(arr)
+    ptr = 0
+    for i in range(len(arr)):
+        if i == cash_idx:
+            out[i] = cap
+        else:
+            out[i] = proj_non_cash[ptr]
+            ptr += 1
+    return out
+
+
+def solve_fista_constrained_simplex(
+    target_return_decimal: float | None = None,
+    max_cash_weight: float = 0.15,
+    risk_free_rate_pct: float = RISK_FREE_RATE_PCT,
+) -> dict[str, object]:
+    """Continuous FISTA simplex optimizer matching TypeScript solveFistaConstrainedSimplex."""
+    n = len(ASSET_ORDER)
+    cap = min(1.0, max(0.0, float(max_cash_weight)))
+    w = project_onto_capped_cash_simplex([1.0 / n] * n, cap)
+    cov_trace = float(np.trace(COVARIANCE_MATRIX))
+    mean_norm_sq = float(np.dot(MEAN_RETURNS, MEAN_RETURNS))
+
+    stages = (
+        [(0.0, 320)]
+        if target_return_decimal is None
+        else [(40.0, 140), (400.0, 180), (2800.0, 260)]
+    )
+    for penalty, iters in stages:
+        lipschitz = max(1e-4, cov_trace + penalty * mean_norm_sq)
+        step = 0.9 / lipschitz
+        y = list(w)
+        t = 1.0
+        for _ in range(iters):
+            mean_y = sum(y[i] * float(MEAN_RETURNS[i]) for i in range(n))
+            mean_err = 0.0 if target_return_decimal is None else mean_y - float(target_return_decimal)
+            grad = [0.0] * n
+            for i in range(n):
+                cov_grad = sum(float(COVARIANCE_MATRIX[i, j]) * y[j] for j in range(n))
+                grad[i] = cov_grad + penalty * mean_err * float(MEAN_RETURNS[i])
+            cand = [y[i] - step * grad[i] for i in range(n)]
+            next_w = project_onto_capped_cash_simplex(cand, cap)
+            next_t = 0.5 * (1.0 + math.sqrt(1.0 + 4.0 * t * t))
+            momentum = (t - 1.0) / next_t
+            y = [next_w[i] + momentum * (next_w[i] - w[i]) for i in range(n)]
+            w = next_w
+            t = next_t
+
+    mean = sum(w[i] * float(MEAN_RETURNS[i]) for i in range(n))
+    variance = sum(
+        w[i] * w[j] * float(COVARIANCE_MATRIX[i, j]) for i in range(n) for j in range(n)
+    )
+    exp_ret_pct = mean * 100.0
+    vol_pct = math.sqrt(max(1e-12, variance)) * 100.0
+    sharpe = (exp_ret_pct - risk_free_rate_pct) / vol_pct
+    return {
+        "weights": {ASSET_ORDER[i]: w[i] for i in range(n)},
+        "vector": w,
+        "expected_return_pct": round(exp_ret_pct, 6),
+        "volatility_pct": round(vol_pct, 6),
+        "sharpe_ratio": round(sharpe, 6),
+    }
+
+
+def solve_fista_max_sharpe_simplex(
+    risk_free_rate_pct: float = RISK_FREE_RATE_PCT,
+    max_cash_weight: float = 0.15,
+    initial_weights: list[float] | None = None,
+) -> dict[str, object]:
+    """Projected feasible-direction Max-Sharpe Tangency solver matching TS solveFistaMaxSharpeSimplex."""
+    n = len(ASSET_ORDER)
+    rf_dec = risk_free_rate_pct / 100.0
+    cap = min(1.0, max(0.0, float(max_cash_weight)))
+
+    def _eval_raw(vec: list[float]) -> tuple[float, float, float]:
+        ret = sum(vec[i] * float(MEAN_RETURNS[i]) for i in range(n))
+        var = sum(
+            vec[i] * vec[j] * float(COVARIANCE_MATRIX[i, j]) for i in range(n) for j in range(n)
+        )
+        vol = math.sqrt(max(1e-14, var))
+        return ret, vol, (ret - rf_dec) / vol
+
+    seed_vec = initial_weights if initial_weights is not None else [0.22, 0.22, 0.22, 0.22, min(0.12, cap)]
+    w = project_onto_capped_cash_simplex(seed_vec, cap)
+    cur_ret, cur_vol, cur_sharpe = _eval_raw(w)
+    traj_sharpes = [round(cur_sharpe, 8)]
+    monotonic = True
+
+    for _ in range(120):
+        sigma_w = [
+            sum(float(COVARIANCE_MATRIX[i, j]) * w[j] for j in range(n))
+            for i in range(n)
+        ]
+        inv_vol = 1.0 / cur_vol
+        inv_vol_sq = inv_vol * inv_vol
+        grad = [
+            float(MEAN_RETURNS[i]) * inv_vol - cur_sharpe * inv_vol_sq * sigma_w[i]
+            for i in range(n)
+        ]
+        target = project_onto_capped_cash_simplex([w[i] + 0.35 * grad[i] for i in range(n)], cap)
+        direction = [target[i] - w[i] for i in range(n)]
+        if sum(d * d for d in direction) < 1e-18:
+            break
+
+        accepted = False
+        alpha = 1.0
+        for _ls in range(24):
+            cand = [w[i] + alpha * direction[i] for i in range(n)]
+            _, _, cand_s = _eval_raw(cand)
+            if cand_s >= cur_sharpe + 1e-12:
+                if cand_s + 1e-12 < cur_sharpe:
+                    monotonic = False
+                w = project_onto_capped_cash_simplex(cand, cap)
+                cur_ret, cur_vol, cur_sharpe = _eval_raw(w)
+                traj_sharpes.append(round(cur_sharpe, 8))
+                accepted = True
+                break
+            alpha *= 0.5
+        if not accepted:
+            break
+
+    return {
+        "weights": {ASSET_ORDER[i]: w[i] for i in range(n)},
+        "vector": w,
+        "expected_return_pct": round(cur_ret * 100.0, 6),
+        "volatility_pct": round(cur_vol * 100.0, 6),
+        "sharpe_ratio": round(cur_sharpe, 6),
+        "trajectory_sharpes": traj_sharpes,
+        "trajectory_monotonic": monotonic,
+    }
+
+
+def compute_real_fire_corpus(
+    annual_expense_vnd: float,
+    annual_inflation_pct: float,
+    horizon_years: int,
+    safe_withdrawal_rate_pct: float,
+) -> dict[str, float]:
+    """Closed-form Real & Inflation-Adjusted FIRE Corpus matching TS computeRealFireCorpus."""
+    swr = max(0.005, float(safe_withdrawal_rate_pct) / 100.0)
+    infl = max(0.0, float(annual_inflation_pct) / 100.0)
+    yrs = max(0, int(horizon_years))
+    mult = (1.0 + infl) ** yrs
+    exp = max(0.0, float(annual_expense_vnd))
+    return {
+        "fire_base_real_vnd": round(exp / swr, 2),
+        "fire_inflation_adjusted_vnd": round((exp * mult) / swr, 2),
+        "inflation_multiplier": round(mult, 8),
+    }
+
+
+def compute_closed_form_gbm_drift(
+    initial_capital_vnd: float,
+    expected_return_pct: float,
+    volatility_pct: float,
+    years: float,
+) -> dict[str, float]:
+    """Closed-form GBM log-normal drift matching TS computeClosedFormGbmDrift."""
+    mu = float(expected_return_pct) / 100.0
+    sigma = float(volatility_pct) / 100.0
+    t = max(0.0, float(years))
+    log_drift_factor = math.exp((mu - 0.5 * sigma * sigma) * t)
+    mean_factor = math.exp(mu * t)
+    return {
+        "log_drift_factor": round(log_drift_factor, 10),
+        "closed_form_median_vnd": round(float(initial_capital_vnd) * log_drift_factor, 2),
+        "closed_form_mean_vnd": round(float(initial_capital_vnd) * mean_factor, 2),
+    }
+
+
+def _splitmix32_next(state: int) -> tuple[int, int]:
+    s = (state + 0x9E3779B9) & 0xFFFFFFFF
+    z = ((s ^ (s >> 16)) * 0x85EBCA6B) & 0xFFFFFFFF
+    z = ((z ^ (z >> 13)) * 0xC2B2AE35) & 0xFFFFFFFF
+    return s, (z ^ (z >> 16)) & 0xFFFFFFFF
+
+
+def compute_splitmix_prng_fingerprint(seed: int, draws: int = 16) -> str:
+    """Bit-exact SplitMix32 + FNV-1a fingerprint matching Wave 13 deterministicReplayCodec.ts."""
+    state = int(seed) & 0xFFFFFFFF
+    h = 0x811C9DC5
+    for _ in range(max(1, min(1024, int(draws)))):
+        state, u = _splitmix32_next(state)
+        h = ((h ^ u) * 0x01000193) & 0xFFFFFFFF
+    return f"{h:08x}"
+
+
+def _quantile_sorted(sorted_vals: list[float], q: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    if len(sorted_vals) == 1:
+        return sorted_vals[0]
+    cq = min(1.0, max(0.0, q))
+    idx = cq * (len(sorted_vals) - 1)
+    lo = int(math.floor(idx))
+    hi = int(math.ceil(idx))
+    if lo == hi:
+        return sorted_vals[lo]
+    w = idx - lo
+    return sorted_vals[lo] * (1.0 - w) + sorted_vals[hi] * w
+
+
+def run_splitmix_gbm_200_quantiles(
+    initial_capital_vnd: float,
+    monthly_contribution_vnd: float,
+    expected_return_pct: float,
+    volatility_pct: float,
+    annual_inflation_pct: float,
+    horizon_years: int = 20,
+    paths_count: int = 200,
+    seed: int = 20261127,
+) -> dict[str, object]:
+    """Cross-language bit-identical SplitMix32 200-path GBM Quantile Engine matching TS."""
+    p_count = max(20, min(1000, int(paths_count)))
+    h_years = max(1, min(45, int(horizon_years)))
+    state = int(seed) & 0xFFFFFFFF
+
+    def _next_u01() -> float:
+        nonlocal state
+        state, u32 = _splitmix32_next(state)
+        return u32 / 4294967296.0
+
+    def _next_std_normal() -> float:
+        u1 = max(1e-12, _next_u01())
+        u2 = _next_u01()
+        return math.sqrt(-2.0 * math.log(u1)) * math.cos(2.0 * math.pi * u2)
+
+    mu = float(expected_return_pct) / 100.0
+    sigma = float(volatility_pct) / 100.0
+    dt = 1.0 / 12.0
+    drift_m = (mu - 0.5 * sigma * sigma) * dt
+    vol_m = sigma * math.sqrt(dt)
+
+    year_buckets: list[list[float]] = [[0.0] * p_count for _ in range(h_years + 1)]
+    for p in range(p_count):
+        w = max(0.0, float(initial_capital_vnd))
+        year_buckets[0][p] = w
+        for y in range(1, h_years + 1):
+            for _m in range(12):
+                z = _next_std_normal()
+                w = max(0.0, w * math.exp(drift_m + vol_m * z) + float(monthly_contribution_vnd))
+            year_buckets[y][p] = w
+
+    quantiles: list[dict[str, float | int]] = []
+    for y in range(h_years + 1):
+        s_vals = sorted(year_buckets[y])
+        p10_n = _quantile_sorted(s_vals, 0.1)
+        p50_n = _quantile_sorted(s_vals, 0.5)
+        p90_n = _quantile_sorted(s_vals, 0.9)
+        infl_factor = (1.0 + float(annual_inflation_pct) / 100.0) ** y
+        quantiles.append(
+            {
+                "year": y,
+                "p10_nominal": round(p10_n, 2),
+                "p50_nominal": round(p50_n, 2),
+                "p90_nominal": round(p90_n, 2),
+                "p10_real": round(p10_n / infl_factor, 2),
+                "p50_real": round(p50_n / infl_factor, 2),
+                "p90_real": round(p90_n / infl_factor, 2),
+            }
+        )
+
+    return {
+        "paths_count": p_count,
+        "horizon_years": h_years,
+        "seed": int(seed) & 0xFFFFFFFF,
+        "quantiles": quantiles,
+    }
+

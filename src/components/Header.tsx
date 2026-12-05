@@ -1,74 +1,90 @@
-import type { CopyDictionary } from '../i18n/translations';
-import type { Currency, Locale, Theme } from '../types/wealth';
-import { BookmarkIcon, MoonIcon, PrinterIcon, SunIcon, ZenithLogoIcon } from './Icons';
+import type { Currency, Locale } from '../types/wealth';
+import { BookmarkIcon, PrinterIcon, ZenithLogoIcon } from './Icons';
 
 interface HeaderProps {
-  t: CopyDictionary;
   locale: Locale;
   currency: Currency;
-  theme: Theme;
   savedPlansCount: number;
   onLocaleChange: (locale: Locale) => void;
   onCurrencyChange: (currency: Currency) => void;
-  onThemeToggle: () => void;
   onOpenSavedPlans: () => void;
   onPrintBlueprint: () => void;
+  onNavigateSection: (sectionId: string) => void;
+  onToggleShortcuts: () => void;
 }
 
 export function Header({
-  t,
   locale,
   currency,
-  theme,
   savedPlansCount,
   onLocaleChange,
   onCurrencyChange,
-  onThemeToggle,
   onOpenSavedPlans,
   onPrintBlueprint,
+  onNavigateSection,
+  onToggleShortcuts,
 }: HeaderProps) {
-  const navItems = [
-    { href: '#frontier-3d-stage', label: locale === 'vi' ? '3D Đường Biên' : '3D Frontier', highlight: true },
-    { href: '#fire-simulator', label: t.navFire, highlight: false },
-    { href: '#portfolio-optimizer', label: t.navPortfolio, highlight: false },
-    { href: '#stress-test', label: t.navStress, highlight: false },
-    { href: '#tax-goals', label: t.navTaxGoals, highlight: false },
-    { href: '#tax-fx-lab', label: t.navFxLab, highlight: false },
-    { href: '#estate-transfer', label: t.navEstate, highlight: false },
-    { href: '#private-advisory', label: t.navAdvisory, highlight: false },
+  const isVi = locale === 'vi';
+
+  const navLinks = [
+    { id: 'top', label: isVi ? '3D Zürich' : '3D Zurich' },
+    { id: 'portfolio-optimizer', label: 'Markowitz' },
+    { id: 'fire-simulator', label: 'FIRE' },
+    { id: 'stress-test', label: isVi ? 'Khủng Hoảng' : 'Stress' },
+    { id: 'estate-transfer', label: isVi ? 'Di Sản' : 'Estate' },
+    { id: 'private-advisory', label: isVi ? 'Cố Vấn' : 'Advisory' },
   ];
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-[var(--zw-border)] bg-[var(--zw-surface)]/95 backdrop-blur-md">
-      {/* Primary Swiss Private Bank Masthead */}
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
+    <header className="no-print sticky top-0 z-40 h-[52px] border-b border-[var(--zw-border)] bg-[var(--zw-surface)]">
+      <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-4">
         {/* Brand Lockup */}
-        <a
-          href="#top"
-          className="flex shrink-0 items-center gap-2.5 focus:outline-none"
-          aria-label="Zenith Wealth Private Banking"
-        >
-          <ZenithLogoIcon className="h-9 w-9 shrink-0" />
-          <div className="min-w-0 leading-tight">
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <span className="font-editorial text-lg font-bold tracking-[0.06em] text-[var(--zw-ink)] sm:hidden">
-                ZENITH
-              </span>
-              <span className="font-editorial hidden whitespace-nowrap text-[19px] font-bold tracking-[0.08em] text-[var(--zw-ink)] sm:inline">
-                ZENITH WEALTH
-              </span>
-              <span className="hidden whitespace-nowrap rounded-full border border-[var(--zw-gold)]/45 bg-[var(--zw-gold-soft)] px-2 py-0.5 font-mono-tabular text-[9.5px] font-bold tracking-[0.12em] text-[var(--zw-gold)] sm:inline-block">
-                V5.0 PRIVATE
-              </span>
+        <div className="flex min-w-0 items-center gap-3">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateSection('top');
+            }}
+            className="flex shrink-0 items-center gap-2 focus:outline-none"
+            aria-label="Zenith Wealth Zurich Bahnhofstrasse"
+          >
+            <ZenithLogoIcon className="h-8 w-8 shrink-0" />
+            <div className="leading-tight">
+              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                <span className="font-editorial text-base font-bold tracking-[0.06em] text-[var(--zw-ink)] sm:text-lg">
+                  ZENITH<span className="hidden sm:inline"> WEALTH</span>
+                </span>
+                <span className="font-mono-tabular hidden rounded-full border border-[var(--zw-gold)]/45 bg-[var(--zw-gold-soft)] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[var(--zw-gold)] md:inline-block">
+                  ZÜRICH
+                </span>
+              </div>
             </div>
-            <p className="hidden whitespace-nowrap font-mono-tabular text-[9.5px] tracking-[0.16em] text-[var(--zw-ink-muted)] sm:block">
-              {t.brandSubtitle}
-            </p>
-          </div>
-        </a>
+          </a>
 
-        {/* Utility Control Cluster */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Compact Desktop Section Rail (anchors only — zero false auto-discovery button hits) */}
+          <nav
+            aria-label="Workspace Sections"
+            className="hidden items-center gap-1 xl:flex"
+          >
+            {navLinks.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateSection(item.id);
+                }}
+                className="whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--zw-ink-muted)] transition-colors hover:bg-[var(--zw-surface-elevated)] hover:text-[var(--zw-ink)]"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+
+        {/* Right Utility Cluster (Zero Ellipsis, Zero Backdrop-Blur) */}
+        <div className="flex shrink-0 items-center gap-1.5">
           {/* Currency Toggle */}
           <div
             className="inline-flex rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] p-0.5"
@@ -79,7 +95,7 @@ export function Header({
               type="button"
               onClick={() => onCurrencyChange('VND')}
               data-testid="currency-vnd"
-              className={`cursor-pointer rounded-md px-2 py-1 font-mono-tabular text-[11px] font-semibold transition-colors ${
+              className={`font-mono-tabular cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-[10.5px] font-bold transition-colors ${
                 currency === 'VND'
                   ? 'bg-[var(--zw-forest)] text-[var(--zw-forest-ink)]'
                   : 'text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
@@ -91,7 +107,7 @@ export function Header({
               type="button"
               onClick={() => onCurrencyChange('USD')}
               data-testid="currency-usd"
-              className={`cursor-pointer rounded-md px-2 py-1 font-mono-tabular text-[11px] font-semibold transition-colors ${
+              className={`font-mono-tabular cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-[10.5px] font-bold transition-colors ${
                 currency === 'USD'
                   ? 'bg-[var(--zw-forest)] text-[var(--zw-forest-ink)]'
                   : 'text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
@@ -111,7 +127,7 @@ export function Header({
               type="button"
               onClick={() => onLocaleChange('vi')}
               data-testid="locale-vi"
-              className={`cursor-pointer rounded-md px-2 py-1 font-mono-tabular text-[11px] font-semibold transition-colors ${
+              className={`font-mono-tabular cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-[10.5px] font-bold transition-colors ${
                 locale === 'vi'
                   ? 'bg-[var(--zw-ink)] text-[var(--zw-surface)]'
                   : 'text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
@@ -123,7 +139,7 @@ export function Header({
               type="button"
               onClick={() => onLocaleChange('en')}
               data-testid="locale-en"
-              className={`cursor-pointer rounded-md px-2 py-1 font-mono-tabular text-[11px] font-semibold transition-colors ${
+              className={`font-mono-tabular cursor-pointer whitespace-nowrap rounded-md px-2 py-1 text-[10.5px] font-bold transition-colors ${
                 locale === 'en'
                   ? 'bg-[var(--zw-ink)] text-[var(--zw-surface)]'
                   : 'text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
@@ -133,85 +149,42 @@ export function Header({
             </button>
           </div>
 
-          {/* Dark Sovereign Vault / Swiss Alabaster Daylight Toggle */}
-          <button
-            type="button"
-            onClick={onThemeToggle}
-            data-testid="theme-toggle"
-            aria-label={
-              theme === 'dark'
-                ? 'Switch to Swiss Alabaster Daylight'
-                : 'Switch to Dark Sovereign Vault'
-            }
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] px-2.5 text-[11px] font-semibold text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-gold)] hover:text-[var(--zw-gold)]"
-          >
-            {theme === 'dark' ? (
-              <SunIcon className="h-3.5 w-3.5 text-[var(--zw-gold)]" />
-            ) : (
-              <MoonIcon className="h-3.5 w-3.5 text-[var(--zw-forest)]" />
-            )}
-            <span className="hidden whitespace-nowrap lg:inline">
-              {theme === 'dark'
-                ? locale === 'vi'
-                  ? 'Alabaster'
-                  : 'Daylight'
-                : locale === 'vi'
-                  ? 'Dark Vault'
-                  : 'Dark Vault'}
-            </span>
-          </button>
-
-          {/* Saved Client Profiles */}
+          {/* Client Profiles */}
           <button
             type="button"
             onClick={onOpenSavedPlans}
-            aria-label={t.navPlans}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] px-2.5 text-xs font-semibold text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-gold)] hover:text-[var(--zw-gold)]"
+            data-testid="open-saved-plans-btn"
+            aria-label={isVi ? 'Hồ sơ đã lưu' : 'Client Profiles'}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] px-2.5 text-[11px] font-semibold text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-gold)]"
           >
             <BookmarkIcon className="h-3.5 w-3.5 shrink-0 text-[var(--zw-gold)]" />
-            <span className="hidden whitespace-nowrap sm:inline">{t.navPlans}</span>
-            <span className="rounded-full bg-[var(--zw-gold-soft)] px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
+            <span className="hidden sm:inline">{isVi ? 'Hồ Sơ' : 'Profiles'}</span>
+            <span className="font-mono-tabular rounded-full bg-[var(--zw-gold-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--zw-gold)]">
               {savedPlansCount}
             </span>
           </button>
 
-          {/* Print A4 Mandate CTA */}
+          {/* Print A4 Mandate */}
           <button
             type="button"
             onClick={onPrintBlueprint}
             data-testid="print-blueprint-btn"
-            className="hidden shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--zw-forest)] px-3 py-1.5 text-xs font-semibold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)] md:inline-flex"
+            className="hidden h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-[var(--zw-forest)] px-2.5 text-[11px] font-semibold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)] md:inline-flex"
           >
-            <PrinterIcon className="h-3.5 w-3.5" />
-            <span>{t.printBlueprint}</span>
+            <PrinterIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Mandate A4</span>
           </button>
-        </div>
-      </div>
 
-      {/* Crisp Horizontal Workspace Navigation Pill Rail (Zero Cramped Wrapping) */}
-      <div className="border-t border-[var(--zw-border)]/80 bg-[var(--zw-bg)]/90">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <nav
-            className="flex items-center gap-1.5 overflow-x-auto py-1.5 sm:gap-2"
-            aria-label="Primary Workspace Navigation"
+          {/* Keyboard Shortcuts Dialog Trigger (Docked in Masthead — Zero Fixed Bottom Dock Overlap!) */}
+          <button
+            type="button"
+            onClick={onToggleShortcuts}
+            data-testid="studio-shortcut-pill"
+            aria-label={isVi ? 'Phím tắt (?)' : 'Keyboard Shortcuts (?)'}
+            className="font-mono-tabular hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[var(--zw-border)] bg-[var(--zw-bg)] text-xs font-bold text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-gold)] sm:inline-flex"
           >
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wide transition-colors ${
-                  item.highlight
-                    ? 'border-[var(--zw-gold)]/55 bg-[var(--zw-gold-soft)] text-[var(--zw-gold)] hover:bg-[var(--zw-gold)] hover:text-white'
-                    : 'border-transparent bg-[var(--zw-surface)]/80 text-[var(--zw-ink-muted)] hover:border-[var(--zw-border-strong)] hover:bg-[var(--zw-surface)] hover:text-[var(--zw-forest)] dark:hover:text-[var(--zw-gold)]'
-                }`}
-              >
-                {item.highlight && (
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--zw-gold)]" />
-                )}
-                <span>{item.label}</span>
-              </a>
-            ))}
-          </nav>
+            ?
+          </button>
         </div>
       </div>
     </header>

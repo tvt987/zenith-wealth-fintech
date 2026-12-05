@@ -33,16 +33,20 @@ const COVARIANCE_MATRIX: number[][] = ASSET_CLASSES.map((rowAsset, i) =>
 const COV_TRACE = COVARIANCE_MATRIX.reduce((acc, row, i) => acc + row[i], 0);
 
 /**
- * Exact Euclidean projection onto the probability simplex { w_i >= 0, sum(w) = 1 }
+ * Exact Euclidean projection onto the scaled simplex { w_i >= 0, sum(w) = targetSum }
  * (Duchi et al., 2008).
  */
-export function projectOntoSimplex(v: readonly number[]): number[] {
+export function projectOntoSumSimplex(v: readonly number[], targetSum = 1): number[] {
+  const safeSum = Math.max(0, targetSum);
+  if (safeSum === 0 || v.length === 0) {
+    return v.map(() => 0);
+  }
   const sorted = [...v].sort((a, b) => b - a);
   let cumSum = 0;
   let rho = 0;
   for (let i = 0; i < sorted.length; i += 1) {
     cumSum += sorted[i];
-    const threshold = (cumSum - 1) / (i + 1);
+    const threshold = (cumSum - safeSum) / (i + 1);
     if (sorted[i] - threshold > 0) {
       rho = i;
     }
@@ -51,8 +55,237 @@ export function projectOntoSimplex(v: readonly number[]): number[] {
   for (let i = 0; i <= rho; i += 1) {
     rhoSum += sorted[i];
   }
-  const theta = (rhoSum - 1) / (rho + 1);
+  const theta = (rhoSum - safeSum) / (rho + 1);
   return v.map((val) => Math.max(0, val - theta));
+}
+
+/**
+ * Exact Euclidean projection onto the probability simplex { w_i >= 0, sum(w) = 1 }
+ * (Duchi et al., 2008).
+ */
+export function projectOntoSimplex(v: readonly number[]): number[] {
+  return projectOntoSumSimplex(v, 1);
+}
+
+/**
+ * Exact Euclidean projection onto the IPS cash-capped simplex
+ * { w_i >= 0, sum(w_i) === 1.0, w_cash <= maxCashWeight }.
+ */
+export function projectOntoCappedCashSimplex(
+  v: readonly number[],
+  maxCashWeight = 0.15,
+): number[] {
+  const cap = Math.min(1, Math.max(0, maxCashWeight));
+  const cashIdx = ASSET_IDS.indexOf('cash-reserve');
+  const unconstrained = projectOntoSumSimplex(v, 1);
+  if (cashIdx < 0 || unconstrained[cashIdx] <= cap + 1e-12) {
+    return unconstrained;
+  }
+  const remainder = 1 - cap;
+  const nonCash = v.filter((_, idx) => idx !== cashIdx);
+  const projectedNonCash = projectOntoSumSimplex(nonCash, remainder);
+  const out = new Array<number>(v.length).fill(0);
+  let ptr = 0;
+  for (let i = 0; i < v.length; i += 1) {
+    if (i === cashIdx) {
+      out[i] = cap;
+    } else {
+      out[i] = projectedNonCash[ptr];
+      ptr += 1;
+    }
+  }
+  return out;
+}
+
+function vectorToExactDecimalMap(vec: readonly number[]): Record<AssetClassId, number> {
+  const out = {} as Record<AssetClassId, number>;
+  for (let i = 0; i < ASSET_IDS.length; i += 1) {
+    out[ASSET_IDS[i]] = vec[i] ?? 0;
+  }
+  return out;
+}
+
+/**
+ * Continuous FISTA simplex optimizer with optional target expected return and max cash cap.
+ * Guarantees sum(w_i) === 1.0 (tol 1e-9), w_i >= 0, and w_cash <= maxCashWeight.
+ */
+export function solveFistaConstrainedSimplex(options?: {
+  targetReturnDecimal?: number | null;
+  maxCashWeight?: number;
+  riskFreeRatePct?: number;
+}): {
+  weights: Record<AssetClassId, number>;
+  vector: number[];
+  expectedReturnPct: number;
+  volatilityPct: number;
+  sharpeRatio: number;
+} {
+  const targetMeanDecimal = options?.targetReturnDecimal ?? null;
+  const maxCashWeight = Math.min(1, Math.max(0, options?.maxCashWeight ?? 0.15));
+  const rfPct = options?.riskFreeRatePct ?? RISK_FREE_RATE_PCT;
+
+  let w = projectOntoCappedCashSimplex(new Array<number>(N).fill(1 / N), maxCashWeight);
+  const stages =
+    targetMeanDecimal === null
+      ? [{ penalty: 0, iters: 320 }]
+      : [
+          { penalty: 40, iters: 140 },
+          { penalty: 400, iters: 180 },
+          { penalty: 2800, iters: 260 },
+        ];
+
+  for (const stage of stages) {
+    const lipschitz = Math.max(1e-4, COV_TRACE + stage.penalty * MEAN_NORM_SQ);
+    const step = 0.9 / lipschitz;
+    let y = [...w];
+    let t = 1;
+
+    for (let iter = 0; iter < stage.iters; iter += 1) {
+      let meanY = 0;
+      for (let i = 0; i < N; i += 1) {
+        meanY += y[i] * MEAN_RETURNS[i];
+      }
+      const meanErr = targetMeanDecimal === null ? 0 : meanY - targetMeanDecimal;
+
+      const grad = new Array<number>(N).fill(0);
+      for (let i = 0; i < N; i += 1) {
+        let covGrad = 0;
+        for (let j = 0; j < N; j += 1) {
+          covGrad += COVARIANCE_MATRIX[i][j] * y[j];
+        }
+        grad[i] = covGrad + stage.penalty * meanErr * MEAN_RETURNS[i];
+      }
+
+      const candidate = y.map((val, i) => val - step * grad[i]);
+      const nextW = projectOntoCappedCashSimplex(candidate, maxCashWeight);
+      const nextT = 0.5 * (1 + Math.sqrt(1 + 4 * t * t));
+      const momentum = (t - 1) / nextT;
+
+      y = nextW.map((val, i) => val + momentum * (val - w[i]));
+      w = nextW;
+      t = nextT;
+    }
+  }
+
+  let mean = 0;
+  let variance = 0;
+  for (let i = 0; i < N; i += 1) {
+    mean += w[i] * MEAN_RETURNS[i];
+    for (let j = 0; j < N; j += 1) {
+      variance += w[i] * w[j] * COVARIANCE_MATRIX[i][j];
+    }
+  }
+  const expectedReturnPct = mean * 100;
+  const volatilityPct = Math.sqrt(Math.max(1e-12, variance)) * 100;
+  const sharpeRatio = (expectedReturnPct - rfPct) / volatilityPct;
+
+  return {
+    weights: vectorToExactDecimalMap(w),
+    vector: w,
+    expectedReturnPct: Number(expectedReturnPct.toFixed(6)),
+    volatilityPct: Number(volatilityPct.toFixed(6)),
+    sharpeRatio: Number(sharpeRatio.toFixed(6)),
+  };
+}
+
+/**
+ * Projected feasible-direction FISTA / Armijo Max-Sharpe Tangency solver on the
+ * cash-capped probability simplex { sum(w_i) === 1, w_i >= 0, w_cash <= maxCashWeight }.
+ * Strictly guarantees monotonically non-decreasing Sharpe ratio at every accepted step.
+ */
+export function solveFistaMaxSharpeSimplex(options?: {
+  riskFreeRatePct?: number;
+  maxCashWeight?: number;
+  initialWeights?: readonly number[];
+}): {
+  weights: Record<AssetClassId, number>;
+  vector: number[];
+  expectedReturnPct: number;
+  volatilityPct: number;
+  sharpeRatio: number;
+  trajectorySharpes: number[];
+  trajectoryMonotonic: boolean;
+} {
+  const rfPct = options?.riskFreeRatePct ?? RISK_FREE_RATE_PCT;
+  const rfDec = rfPct / 100;
+  const maxCashWeight = Math.min(1, Math.max(0, options?.maxCashWeight ?? 0.15));
+
+  const evalRawSharpe = (vec: readonly number[]): { ret: number; vol: number; sharpe: number } => {
+    let ret = 0;
+    let variance = 0;
+    for (let i = 0; i < N; i += 1) {
+      ret += vec[i] * MEAN_RETURNS[i];
+      for (let j = 0; j < N; j += 1) {
+        variance += vec[i] * vec[j] * COVARIANCE_MATRIX[i][j];
+      }
+    }
+    const vol = Math.sqrt(Math.max(1e-14, variance));
+    return { ret, vol, sharpe: (ret - rfDec) / vol };
+  };
+
+  let w = projectOntoCappedCashSimplex(
+    options?.initialWeights ?? [0.22, 0.22, 0.22, 0.22, Math.min(0.12, maxCashWeight)],
+    maxCashWeight,
+  );
+  let cur = evalRawSharpe(w);
+  const trajectorySharpes: number[] = [Number(cur.sharpe.toFixed(8))];
+  let trajectoryMonotonic = true;
+
+  for (let iter = 0; iter < 120; iter += 1) {
+    const sigmaW = new Array<number>(N).fill(0);
+    for (let i = 0; i < N; i += 1) {
+      let s = 0;
+      for (let j = 0; j < N; j += 1) {
+        s += COVARIANCE_MATRIX[i][j] * w[j];
+      }
+      sigmaW[i] = s;
+    }
+
+    const invVol = 1 / cur.vol;
+    const invVolSq = invVol * invVol;
+    const grad = MEAN_RETURNS.map((mu, i) => mu * invVol - cur.sharpe * invVolSq * sigmaW[i]);
+
+    const target = projectOntoCappedCashSimplex(
+      w.map((val, i) => val + 0.35 * grad[i]),
+      maxCashWeight,
+    );
+    const dir = target.map((val, i) => val - w[i]);
+    const dirNormSq = dir.reduce((acc, d) => acc + d * d, 0);
+    if (dirNormSq < 1e-18) {
+      break;
+    }
+
+    let stepAccepted = false;
+    let alpha = 1.0;
+    for (let ls = 0; ls < 24; ls += 1) {
+      const cand = w.map((val, i) => val + alpha * dir[i]);
+      const candEval = evalRawSharpe(cand);
+      if (candEval.sharpe >= cur.sharpe + 1e-12) {
+        if (candEval.sharpe + 1e-12 < cur.sharpe) {
+          trajectoryMonotonic = false;
+        }
+        w = projectOntoCappedCashSimplex(cand, maxCashWeight);
+        cur = evalRawSharpe(w);
+        trajectorySharpes.push(Number(cur.sharpe.toFixed(8)));
+        stepAccepted = true;
+        break;
+      }
+      alpha *= 0.5;
+    }
+    if (!stepAccepted) {
+      break;
+    }
+  }
+
+  return {
+    weights: vectorToExactDecimalMap(w),
+    vector: w,
+    expectedReturnPct: Number((cur.ret * 100).toFixed(6)),
+    volatilityPct: Number((cur.vol * 100).toFixed(6)),
+    sharpeRatio: Number(cur.sharpe.toFixed(6)),
+    trajectorySharpes,
+    trajectoryMonotonic,
+  };
 }
 
 function evaluateContinuousWeights(

@@ -110,7 +110,7 @@ export function BookingModal({ tier, t, locale, currency, onClose }: BookingModa
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#070a0f]/80 p-3 backdrop-blur-sm sm:p-5"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#070a0f]/84 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-modal-title"

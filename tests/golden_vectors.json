@@ -1,0 +1,546 @@
+{
+  "schema_version": "1.0.0",
+  "app_id": "zenith-wealth-fintech",
+  "asset_order": [
+    "equity-etf",
+    "tech-ai",
+    "vn-bonds",
+    "gold-commodities",
+    "cash-reserve"
+  ],
+  "fista_simplex_optimizer": {
+    "simplex_projection_cases": [
+      {
+        "id": "neg_and_spike",
+        "input": [
+          -0.4,
+          1.5,
+          0.25,
+          -0.1,
+          0.9
+        ],
+        "max_cash_weight": 0.15,
+        "expected_standard_simplex": [
+          0.0,
+          0.8,
+          0.0,
+          0.0,
+          0.2
+        ],
+        "expected_capped_simplex": [
+          0.0,
+          0.85,
+          0.0,
+          0.0,
+          0.15
+        ]
+      },
+      {
+        "id": "cash_overflow_cap_15",
+        "input": [
+          0.1,
+          0.05,
+          0.15,
+          0.1,
+          0.85
+        ],
+        "max_cash_weight": 0.15,
+        "expected_standard_simplex": [
+          0.05,
+          0.0,
+          0.1,
+          0.05,
+          0.8
+        ],
+        "expected_capped_simplex": [
+          0.2125,
+          0.1625,
+          0.2625,
+          0.2125,
+          0.15
+        ]
+      },
+      {
+        "id": "cash_overflow_cap_08",
+        "input": [
+          0.2,
+          0.2,
+          0.2,
+          0.1,
+          0.5
+        ],
+        "max_cash_weight": 0.08,
+        "expected_standard_simplex": [
+          0.16,
+          0.16,
+          0.16,
+          0.06,
+          0.46
+        ],
+        "expected_capped_simplex": [
+          0.255,
+          0.255,
+          0.255,
+          0.155,
+          0.08
+        ]
+      },
+      {
+        "id": "interior_feasible",
+        "input": [
+          0.35,
+          0.2,
+          0.25,
+          0.12,
+          0.08
+        ],
+        "max_cash_weight": 0.15,
+        "expected_standard_simplex": [
+          0.35,
+          0.2,
+          0.25,
+          0.12,
+          0.08
+        ],
+        "expected_capped_simplex": [
+          0.35,
+          0.2,
+          0.25,
+          0.12,
+          0.08
+        ]
+      }
+    ],
+    "constrained_frontier_cases": [
+      {
+        "id": "gmv_cap_15",
+        "target_return_decimal": null,
+        "max_cash_weight": 0.15,
+        "risk_free_rate_pct": 4.5,
+        "expected": {
+          "vector": [
+            0.029265776,
+            0.017560081,
+            0.713772681,
+            0.089401461,
+            0.15
+          ],
+          "expected_return_pct": 7.44473,
+          "volatility_pct": 4.237442,
+          "sharpe_ratio": 0.694931
+        }
+      },
+      {
+        "id": "mid_return_10_5_cap_15",
+        "target_return_decimal": 0.105,
+        "max_cash_weight": 0.15,
+        "risk_free_rate_pct": 4.5,
+        "expected": {
+          "vector": [
+            0.0,
+            0.318368546,
+            0.38245966,
+            0.299171794,
+            0.0
+          ],
+          "expected_return_pct": 10.493136,
+          "volatility_pct": 8.643234,
+          "sharpe_ratio": 0.693391
+        }
+      },
+      {
+        "id": "growth_13_2_cap_10",
+        "target_return_decimal": 0.132,
+        "max_cash_weight": 0.1,
+        "risk_free_rate_pct": 4.5,
+        "expected": {
+          "vector": [
+            0.0,
+            0.626319067,
+            0.0,
+            0.373680933,
+            0.0
+          ],
+          "expected_return_pct": 13.184233,
+          "volatility_pct": 15.295902,
+          "sharpe_ratio": 0.567749
+        }
+      }
+    ],
+    "max_sharpe_tangency_cases": [
+      {
+        "id": "tangency_default_rf45_cap15",
+        "risk_free_rate_pct": 4.5,
+        "max_cash_weight": 0.15,
+        "expected": {
+          "vector": [
+            0.0,
+            0.12211996,
+            0.57548189,
+            0.15239815,
+            0.15
+          ],
+          "expected_return_pct": 8.294165,
+          "volatility_pct": 4.808837,
+          "sharpe_ratio": 0.788998,
+          "initial_sharpe": 0.63782012,
+          "final_sharpe": 0.78899849,
+          "trajectory_monotonic": true
+        }
+      },
+      {
+        "id": "tangency_tight_cash_cap05",
+        "risk_free_rate_pct": 4.5,
+        "max_cash_weight": 0.05,
+        "expected": {
+          "vector": [
+            0.0,
+            0.1370465,
+            0.64245104,
+            0.17050246,
+            0.05
+          ],
+          "expected_return_pct": 8.674894,
+          "volatility_pct": 5.355542,
+          "sharpe_ratio": 0.779547,
+          "initial_sharpe": 0.63323249,
+          "final_sharpe": 0.77954656,
+          "trajectory_monotonic": true
+        }
+      },
+      {
+        "id": "tangency_rate_shock_rf60_cap15",
+        "risk_free_rate_pct": 6.0,
+        "max_cash_weight": 0.15,
+        "expected": {
+          "vector": [
+            0.0,
+            0.22931216,
+            0.53144673,
+            0.23924111,
+            0.0
+          ],
+          "expected_return_pct": 9.66116,
+          "volatility_pct": 6.919609,
+          "sharpe_ratio": 0.529099,
+          "initial_sharpe": 0.46878652,
+          "final_sharpe": 0.52909924,
+          "trajectory_monotonic": true
+        }
+      }
+    ]
+  },
+  "zero_sum_vnd_rebalance": [
+    {
+      "id": "prime_odd_holdings_3b",
+      "holdings_vnd": {
+        "equity-etf": 1234567891,
+        "tech-ai": 876543217,
+        "vn-bonds": 412345679,
+        "gold-commodities": 298765433,
+        "cash-reserve": 177777783
+      },
+      "target_weights": {
+        "equity-etf": 0.35,
+        "tech-ai": 0.2,
+        "vn-bonds": 0.25,
+        "gold-commodities": 0.12,
+        "cash-reserve": 0.08
+      },
+      "min_trade_vnd": 500000,
+      "expected": {
+        "total_portfolio_vnd": 3000000003,
+        "total_buy_vnd": 461111106,
+        "total_sell_vnd": 461111106,
+        "net_delta_vnd": 0,
+        "tickets": [
+          {
+            "asset_id": "equity-etf",
+            "target_amount_vnd": 1050000001,
+            "delta_vnd": -184567890,
+            "action": "SELL"
+          },
+          {
+            "asset_id": "tech-ai",
+            "target_amount_vnd": 600000001,
+            "delta_vnd": -276543216,
+            "action": "SELL"
+          },
+          {
+            "asset_id": "vn-bonds",
+            "target_amount_vnd": 750000001,
+            "delta_vnd": 337654322,
+            "action": "BUY"
+          },
+          {
+            "asset_id": "gold-commodities",
+            "target_amount_vnd": 360000000,
+            "delta_vnd": 61234567,
+            "action": "BUY"
+          },
+          {
+            "asset_id": "cash-reserve",
+            "target_amount_vnd": 240000000,
+            "delta_vnd": 62222217,
+            "action": "BUY"
+          }
+        ]
+      }
+    },
+    {
+      "id": "defensive_shift_odd_residual",
+      "holdings_vnd": {
+        "equity-etf": 2111111113,
+        "tech-ai": 1444444447,
+        "vn-bonds": 333333331,
+        "gold-commodities": 222222229,
+        "cash-reserve": 88888889
+      },
+      "target_weights": {
+        "equity-etf": 18,
+        "tech-ai": 7,
+        "vn-bonds": 42,
+        "gold-commodities": 18,
+        "cash-reserve": 15
+      },
+      "min_trade_vnd": 500000,
+      "expected": {
+        "total_portfolio_vnd": 4200000009,
+        "total_buy_vnd": 2505555557,
+        "total_sell_vnd": 2505555557,
+        "net_delta_vnd": 0,
+        "tickets": [
+          {
+            "asset_id": "equity-etf",
+            "target_amount_vnd": 756000002,
+            "delta_vnd": -1355111111,
+            "action": "SELL"
+          },
+          {
+            "asset_id": "tech-ai",
+            "target_amount_vnd": 294000001,
+            "delta_vnd": -1150444446,
+            "action": "SELL"
+          },
+          {
+            "asset_id": "vn-bonds",
+            "target_amount_vnd": 1764000003,
+            "delta_vnd": 1430666672,
+            "action": "BUY"
+          },
+          {
+            "asset_id": "gold-commodities",
+            "target_amount_vnd": 756000002,
+            "delta_vnd": 533777773,
+            "action": "BUY"
+          },
+          {
+            "asset_id": "cash-reserve",
+            "target_amount_vnd": 630000001,
+            "delta_vnd": 541111112,
+            "action": "BUY"
+          }
+        ]
+      }
+    },
+    {
+      "id": "already_balanced_zero_turnover",
+      "holdings_vnd": {
+        "equity-etf": 350000000,
+        "tech-ai": 200000000,
+        "vn-bonds": 250000000,
+        "gold-commodities": 120000000,
+        "cash-reserve": 80000000
+      },
+      "target_weights": {
+        "equity-etf": 35,
+        "tech-ai": 20,
+        "vn-bonds": 25,
+        "gold-commodities": 12,
+        "cash-reserve": 8
+      },
+      "min_trade_vnd": 500000,
+      "expected": {
+        "total_portfolio_vnd": 1000000000,
+        "total_buy_vnd": 0,
+        "total_sell_vnd": 0,
+        "net_delta_vnd": 0,
+        "tickets": [
+          {
+            "asset_id": "equity-etf",
+            "target_amount_vnd": 350000000,
+            "delta_vnd": 0,
+            "action": "HOLD"
+          },
+          {
+            "asset_id": "tech-ai",
+            "target_amount_vnd": 200000000,
+            "delta_vnd": 0,
+            "action": "HOLD"
+          },
+          {
+            "asset_id": "vn-bonds",
+            "target_amount_vnd": 250000000,
+            "delta_vnd": 0,
+            "action": "HOLD"
+          },
+          {
+            "asset_id": "gold-commodities",
+            "target_amount_vnd": 120000000,
+            "delta_vnd": 0,
+            "action": "HOLD"
+          },
+          {
+            "asset_id": "cash-reserve",
+            "target_amount_vnd": 80000000,
+            "delta_vnd": 0,
+            "action": "HOLD"
+          }
+        ]
+      }
+    }
+  ],
+  "gbm_monte_carlo_quantiles": {
+    "closed_form_drift_cases": [
+      {
+        "id": "balanced_10y",
+        "initial_capital_vnd": 1000000000,
+        "expected_return_pct": 10.6,
+        "volatility_pct": 12.4,
+        "years": 10,
+        "expected": {
+          "log_drift_factor": 2.6727823273,
+          "closed_form_median_vnd": 2672782327.34,
+          "closed_form_mean_vnd": 2886370989.27
+        }
+      },
+      {
+        "id": "growth_20y",
+        "initial_capital_vnd": 2500000000,
+        "expected_return_pct": 14.4,
+        "volatility_pct": 19.8,
+        "years": 20,
+        "expected": {
+          "log_drift_factor": 12.0366961972,
+          "closed_form_median_vnd": 30091740493.01,
+          "closed_form_mean_vnd": 44535682949.03
+        }
+      },
+      {
+        "id": "conservative_5y",
+        "initial_capital_vnd": 5000000000,
+        "expected_return_pct": 7.2,
+        "volatility_pct": 6.8,
+        "years": 5,
+        "expected": {
+          "log_drift_factor": 1.416855529,
+          "closed_form_median_vnd": 7084277645.21,
+          "closed_form_mean_vnd": 7166647072.8
+        }
+      }
+    ],
+    "seeded_200_path_case": {
+      "input": {
+        "initial_capital_vnd": 1200000000,
+        "monthly_contribution_vnd": 45000000,
+        "expected_return_pct": 10.6,
+        "volatility_pct": 12.4,
+        "annual_inflation_pct": 3.8,
+        "horizon_years": 20,
+        "paths_count": 200,
+        "seed": 20261127
+      },
+      "checkpoints": [
+        {
+          "year": 0,
+          "p10_nominal": 1200000000.0,
+          "p50_nominal": 1200000000.0,
+          "p90_nominal": 1200000000.0,
+          "p10_real": 1200000000.0,
+          "p50_real": 1200000000.0,
+          "p90_real": 1200000000.0
+        },
+        {
+          "year": 5,
+          "p10_nominal": 4084099258.67,
+          "p50_nominal": 5270946395.69,
+          "p90_nominal": 6945466397.16,
+          "p10_real": 3389296170.67,
+          "p50_real": 4374232187.63,
+          "p90_real": 5763876236.23
+        },
+        {
+          "year": 10,
+          "p10_nominal": 8934959609.8,
+          "p50_nominal": 12216131593.45,
+          "p90_nominal": 17910738563.29,
+          "p10_real": 6153455418.59,
+          "p50_real": 8413179737.87,
+          "p90_real": 12335022884.97
+        },
+        {
+          "year": 15,
+          "p10_nominal": 15271103635.09,
+          "p50_nominal": 23704398778.32,
+          "p90_nominal": 36089777042.43,
+          "p10_real": 8727907236.34,
+          "p50_real": 13547795796.18,
+          "p90_real": 20626421883.67
+        },
+        {
+          "year": 20,
+          "p10_nominal": 27294236488.55,
+          "p50_nominal": 43787997972.2,
+          "p90_nominal": 71985064040.38,
+          "p10_real": 12945650556.83,
+          "p50_real": 20768638117.76,
+          "p90_real": 34142500552.04
+        }
+      ]
+    }
+  },
+  "real_fire_number": [
+    {
+      "id": "zurich_saigon_20y",
+      "annual_expense_vnd": 780000000,
+      "annual_inflation_pct": 3.8,
+      "horizon_years": 20,
+      "safe_withdrawal_rate_pct": 4.0,
+      "expected": {
+        "fire_base_real_vnd": 19500000000.0,
+        "fire_inflation_adjusted_vnd": 41113237931.94,
+        "inflation_multiplier": 2.10837118
+      }
+    },
+    {
+      "id": "zero_inflation_15y",
+      "annual_expense_vnd": 600000000,
+      "annual_inflation_pct": 0.0,
+      "horizon_years": 15,
+      "safe_withdrawal_rate_pct": 4.0,
+      "expected": {
+        "fire_base_real_vnd": 15000000000.0,
+        "fire_inflation_adjusted_vnd": 15000000000.0,
+        "inflation_multiplier": 1.0
+      }
+    },
+    {
+      "id": "ultra_hnw_3_5_swr_25y",
+      "annual_expense_vnd": 1800000000,
+      "annual_inflation_pct": 4.2,
+      "horizon_years": 25,
+      "safe_withdrawal_rate_pct": 3.5,
+      "expected": {
+        "fire_base_real_vnd": 51428571428.57,
+        "fire_inflation_adjusted_vnd": 143845882450.02,
+        "inflation_multiplier": 2.79700327
+      }
+    }
+  ],
+  "replay_codec_vector": {
+    "seed": 20261127,
+    "prng_check": "bb51b5a4",
+    "canonical_json": "{\"appId\":\"zenith-wealth-fintech\",\"events\":[{\"action\":\"rebalance\",\"frame\":12,\"value\":0.15}],\"params\":{\"lighting\":\"daylight\",\"maxCashCap\":0.15,\"preset\":\"balanced\",\"wBond\":25,\"wCash\":8,\"wEq\":35,\"wGold\":12,\"wTech\":20},\"prngCheck\":\"bb51b5a4\",\"seed\":20261127,\"stepCount\":20,\"v\":1}",
+    "sha256_digest_hex": "d85a9d61624cbac76e08f361a41f286edda20319e46eccefbbb50e1d1bcf141c"
+  }
+}

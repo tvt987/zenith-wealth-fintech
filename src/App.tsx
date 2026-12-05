@@ -1,10 +1,8 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AdvisoryTier,
   AssetClassId,
   Currency,
-  EstateHeirCount,
-  EstateTransferInput,
   HoldingsMap,
   LifeGoal,
   Locale,
@@ -14,8 +12,11 @@ import type {
   WealthSimulationInput,
   WeightMap,
 } from './types/wealth';
-import { TRANSLATIONS } from './i18n/translations';
-import { DEFAULT_SIMULATION_INPUT, runMonteCarloSimulation } from './engines/wealthEngine';
+import {
+  DEFAULT_MONTE_CARLO_SEED,
+  DEFAULT_SIMULATION_INPUT,
+  runMonteCarloSimulation,
+} from './engines/wealthEngine';
 import {
   analyzePortfolio,
   applyRebalanceToHoldings,
@@ -28,35 +29,18 @@ import {
   buildMarkowitzFrontier,
   evaluateFrontierEfficiencyGap,
 } from './engines/frontierEngine';
-import {
-  buildDefensiveHedgeWeights,
-  runHistoricalStressTestSuite,
-} from './engines/stressTestEngine';
-import {
-  DEFAULT_VIETNAM_TAX_CONFIG,
-  calculateVietnamTaxFeeDrag,
-  createDefaultLifeGoals,
-  evaluateMultiGoalPlan,
-} from './engines/taxGoalsEngine';
-import {
-  DEFAULT_ESTATE_TRANSFER_INPUT,
-  buildEstateMandateMarkdown,
-  createEqualHeirShares,
-  createLegacyTieredShares,
-  normalizeEstateAllocation,
-  simulateEstateTransfer,
-} from './engines/estateTransferEngine';
-import {
-  buildRebalanceCsvBom,
-  buildWealthProjectionCsvBom,
-  triggerTextDownload,
-} from './engines/exportEngine';
 import { loadSavedPlans, persistSavedPlans } from './engines/storage';
 import {
   dispatchWave9StageControl,
   extractShortcutEventLike,
   resolveStudioShortcut,
 } from './engines/wave9Studio';
+import {
+  computePrngFingerprint,
+  decodeAndVerifyReplayToken,
+  encodeReplayToken,
+} from './engines/deterministicReplayCodec';
+import type { ZenithMacroPresetId, ZenithStageMode } from './stage3d/zenithHeroScene';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import {
@@ -64,68 +48,20 @@ import {
   type StudioShortcutItem,
 } from './components/StudioShortcutLegend';
 
-const WealthFrontier3DStage = lazy(() => import('./components/WealthFrontier3DStage'));
-const FireSimulatorSection = lazy(() =>
-  import('./components/FireSimulatorSection').then((m) => ({ default: m.FireSimulatorSection })),
-);
-const PortfolioOptimizerSection = lazy(() =>
-  import('./components/PortfolioOptimizerSection').then((m) => ({
-    default: m.PortfolioOptimizerSection,
-  })),
-);
-const TaxAndGoalsSection = lazy(() =>
-  import('./components/TaxAndGoalsSection').then((m) => ({ default: m.TaxAndGoalsSection })),
-);
-const AdvisorySection = lazy(() =>
-  import('./components/AdvisorySection').then((m) => ({ default: m.AdvisorySection })),
-);
-const SavedPlansDrawer = lazy(() =>
-  import('./components/SavedPlansDrawer').then((m) => ({ default: m.SavedPlansDrawer })),
-);
-const CrisisReplayPanel = lazy(() => import('./components/CrisisReplayPanel'));
-const TaxFxHedgingPanel = lazy(() => import('./components/TaxFxHedgingPanel'));
-const EstateTransferStudio = lazy(() => import('./components/EstateTransferStudio'));
-const BlueprintPrintModal = lazy(() => import('./components/BlueprintPrintModal'));
-const VietQrCheckoutModal = lazy(() => import('./components/VietQrCheckoutModal'));
+import WealthFrontier3DStage from './components/WealthFrontier3DStage';
 
-function Hero3DSkeleton() {
-  return (
-    <section className="vault-grid-bg border-b border-[var(--zw-border)]">
-      <div className="mx-auto max-w-7xl px-4 pb-6 pt-4 sm:px-6 lg:px-8 lg:pt-5">
-        <div className="zw-card flex h-[560px] items-center justify-center rounded-2xl">
-          <span className="font-mono-tabular text-xs font-semibold tracking-[0.16em] text-[var(--zw-forest)] dark:text-[var(--zw-gold)]">
-            INITIALIZING 3D SWISS EFFICIENT FRONTIER PBR STAGE...
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SectionLoadingSkeleton({ label }: { label: string }) {
-  return (
-    <div className="border-b border-[var(--zw-border)] bg-[var(--zw-bg)] py-14">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="zw-card flex h-44 items-center justify-center rounded-2xl">
-          <span className="font-mono-tabular text-xs font-semibold tracking-widest text-[var(--zw-ink-muted)]">
-            {label}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
+const WorkbenchDeepSuite = lazy(() => import('./components/WorkbenchDeepSuite'));
 
 const ZENITH_SECTION_IDS = [
   'top',
-  'fire-overview',
   'portfolio-optimizer',
+  'fire-simulator',
   'estate-transfer',
 ] as const;
 
 const ZENITH_SHORTCUT_ITEMS: readonly StudioShortcutItem[] = [
   { keys: '1-4', labelEn: 'Jump Core Sections', labelVi: 'Chuyển nhanh phân khu' },
-  { keys: 'Space', labelEn: 'Play / Pause 3D Frontier', labelVi: 'Chạy / Tạm dừng 3D Frontier' },
+  { keys: 'Space', labelEn: 'Play / Pause 3D Stage', labelVi: 'Chạy / Tạm dừng 3D' },
   { keys: 'R', labelEn: 'Reset 3D Camera', labelVi: 'Đặt lại góc nhìn 3D' },
   { keys: 'L', labelEn: 'Toggle EN / VI', labelVi: 'Đổi ngôn ngữ EN / VI' },
   { keys: '?', labelEn: 'Shortcut Legend', labelVi: 'Bảng phím tắt' },
@@ -134,31 +70,45 @@ const ZENITH_SHORTCUT_ITEMS: readonly StudioShortcutItem[] = [
 export default function App() {
   const [locale, setLocale] = useState<Locale>('en');
   const [currency, setCurrency] = useState<Currency>('USD');
-  // Default: Swiss Private Banking Editorial Daylight (Alabaster #F7F5F0)
   const [theme, setTheme] = useState<Theme>('light');
-  const [chartMode, setChartMode] = useState<'real' | 'nominal'>('real');
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false);
 
-  const [simulationInput, setSimulationInput] = useState<WealthSimulationInput>(
-    DEFAULT_SIMULATION_INPUT,
-  );
+  const [simulationInput, setSimulationInput] = useState<WealthSimulationInput>({
+    ...DEFAULT_SIMULATION_INPUT,
+    riskProfile: 'portfolio',
+  });
   const [targetWeights, setTargetWeights] = useState<WeightMap>(createDefaultWeights);
   const [currentHoldings, setCurrentHoldings] = useState<HoldingsMap>(createDefaultHoldings);
-  const [taxConfig, setTaxConfig] = useState<VietnamTaxConfig>(DEFAULT_VIETNAM_TAX_CONFIG);
-  const [lifeGoals, setLifeGoals] = useState<LifeGoal[]>(() => createDefaultLifeGoals(19_500_000_000));
-  const [estateInput, setEstateInput] = useState<EstateTransferInput>(
-    DEFAULT_ESTATE_TRANSFER_INPUT,
-  );
+  const [maxCashCapPct, setMaxCashCapPct] = useState<number>(15);
+  const [macroPreset, setMacroPreset] = useState<ZenithMacroPresetId>('balanced');
+  const [stageMode, setStageMode] = useState<ZenithStageMode>('surface');
 
+  const [replayStatus, setReplayStatus] = useState<{
+    state: 'live' | 'verified' | 'tampered';
+    prngCheck: string;
+    digestShort: string;
+    reason?: string;
+  }>(() => ({
+    state: 'live',
+    prngCheck: computePrngFingerprint(DEFAULT_MONTE_CARLO_SEED, 16),
+    digestShort: '',
+  }));
+
+  const [workbenchUnlocked, setWorkbenchUnlocked] = useState<boolean>(false);
   const [savedPlans, setSavedPlans] = useState<SavedWealthPlan[]>(() => loadSavedPlans());
   const [plansDrawerOpen, setPlansDrawerOpen] = useState(false);
   const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<AdvisoryTier | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const t = TRANSLATIONS[locale];
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  }, []);
 
-  // Sync HTML dark class & lang attribute cleanly
+  // Sync HTML dark class & lang attribute
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -169,12 +119,121 @@ export default function App() {
     root.lang = locale;
   }, [theme, locale]);
 
-  // Persist Client Wealth Profiles to localStorage
   useEffect(() => {
     persistSavedPlans(savedPlans);
   }, [savedPlans]);
 
-  // Global VIP Pro Studio Keyboard Shortcuts
+  // One-way passive scroll latch to mount deferred workbench-deep chunk cleanly on user scroll
+  useEffect(() => {
+    if (workbenchUnlocked) return;
+    const onScroll = () => {
+      if (window.scrollY > 24) {
+        setWorkbenchUnlocked(true);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [workbenchUnlocked]);
+
+  // Wave 13 Tamper-Evident ?replay=<token> Hydration on Boot
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const token = new URLSearchParams(window.location.search).get('replay');
+    if (!token) return;
+
+    let cancelled = false;
+    decodeAndVerifyReplayToken(token)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.valid || !res.payload || res.payload.appId !== 'zenith-wealth-fintech') {
+          setReplayStatus({
+            state: 'tampered',
+            prngCheck: computePrngFingerprint(DEFAULT_MONTE_CARLO_SEED, 16),
+            digestShort: '',
+            reason: res.valid ? 'APP_ID_MISMATCH' : res.reason,
+          });
+          return;
+        }
+        const p = res.payload.params;
+        const cap =
+          typeof p.maxCashCap === 'number'
+            ? Math.min(15, Math.max(2, Math.round(p.maxCashCap * 100)))
+            : 15;
+        setMaxCashCapPct(cap);
+
+        const rawW: WeightMap = {
+          'equity-etf': typeof p.wEq === 'number' ? p.wEq : 35,
+          'tech-ai': typeof p.wTech === 'number' ? p.wTech : 20,
+          'vn-bonds': typeof p.wBond === 'number' ? p.wBond : 25,
+          'gold-commodities': typeof p.wGold === 'number' ? p.wGold : 12,
+          'cash-reserve': typeof p.wCash === 'number' ? p.wCash : 8,
+        };
+        let normW = normalizeWeights(rawW);
+        if (normW['cash-reserve'] > cap) {
+          normW = normalizeWeights(normW, 'cash-reserve', cap);
+        }
+        setTargetWeights(normW);
+
+        if (
+          p.preset === 'conservative' ||
+          p.preset === 'balanced' ||
+          p.preset === 'growth' ||
+          p.preset === 'rate-shock-2022'
+        ) {
+          setMacroPreset(p.preset);
+        }
+        if (p.mode === 'surface' || p.mode === 'horizon' || p.mode === 'cutaway') {
+          setStageMode(p.mode);
+        }
+        if (p.lighting === 'night') {
+          setTheme('dark');
+        } else if (p.lighting === 'daylight') {
+          setTheme('light');
+        }
+
+        setSimulationInput((prev) => ({
+          ...prev,
+          seed: res.payload!.seed,
+          horizonYears: Math.min(45, Math.max(5, res.payload!.stepCount)),
+        }));
+        setReplayStatus({
+          state: 'verified',
+          prngCheck: res.payload.prngCheck,
+          digestShort: (res.digestHex ?? '').slice(0, 10),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReplayStatus({
+            state: 'tampered',
+            prngCheck: computePrngFingerprint(DEFAULT_MONTE_CARLO_SEED, 16),
+            digestShort: '',
+            reason: 'DECODE_ERROR',
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const unlockAndScrollTo = useCallback((sectionId: string, dockTopPx?: number) => {
+    setWorkbenchUnlocked(true);
+    if (sectionId === 'top') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    window.setTimeout(() => {
+      if (dockTopPx !== undefined) {
+        window.scrollTo({ top: dockTopPx, behavior: 'instant' });
+      } else {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  }, []);
+
+  // Global Studio Keyboard Shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -212,24 +271,15 @@ export default function App() {
       } else if (action.type === 'section') {
         const targetId = ZENITH_SECTION_IDS[action.index - 1];
         if (targetId) {
-          document
-            .getElementById(targetId)
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          unlockAndScrollTo(targetId);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shortcutHelpOpen, blueprintModalOpen, selectedTier, plansDrawerOpen]);
+  }, [shortcutHelpOpen, blueprintModalOpen, selectedTier, plansDrawerOpen, unlockAndScrollTo]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    window.setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 2800);
-  };
-
-  // Core quantitative computations
+  // Core quantitative computations shared with 3D Hero Stage
   const portfolioMetrics = useMemo(() => analyzePortfolio(targetWeights), [targetWeights]);
   const efficientFrontier = useMemo(() => buildMarkowitzFrontier(), []);
   const efficiencyGap = useMemo(
@@ -258,74 +308,33 @@ export default function App() {
     [currentHoldings, targetWeights],
   );
 
-  // Historical Crisis Stress-Test Replay across 4 macro regimes
-  const stressSuite = useMemo(() => {
-    const activePortfolioAum = Math.max(
-      rebalanceSummary.totalPortfolioVnd,
-      simulationInput.initialCapitalVnd,
-    );
-    return runHistoricalStressTestSuite(
-      targetWeights,
-      activePortfolioAum,
-      simulationInput.monthlyRetirementExpenseVnd,
-      efficientFrontier.maxSharpe.weights,
-    );
-  }, [
-    targetWeights,
-    rebalanceSummary.totalPortfolioVnd,
-    simulationInput.initialCapitalVnd,
-    simulationInput.monthlyRetirementExpenseVnd,
-    efficientFrontier.maxSharpe.weights,
-  ]);
-
-  // Vietnam Tax & Fee Drag Optimizer (10-30 Years)
-  const taxResult = useMemo(
-    () =>
-      calculateVietnamTaxFeeDrag({
-        initialCapitalVnd: simulationInput.initialCapitalVnd,
-        monthlyContributionVnd: simulationInput.monthlyContributionVnd,
-        metrics: portfolioMetrics,
-        weights: targetWeights,
-        config: taxConfig,
-      }),
-    [
-      simulationInput.initialCapitalVnd,
-      simulationInput.monthlyContributionVnd,
-      portfolioMetrics,
-      targetWeights,
-      taxConfig,
-    ],
+  const handleChangeWeights = useCallback(
+    (next: WeightMap, note?: string) => {
+      let capped = normalizeWeights(next);
+      if (capped['cash-reserve'] > maxCashCapPct) {
+        capped = normalizeWeights(capped, 'cash-reserve', maxCashCapPct);
+      }
+      setTargetWeights(capped);
+      if (note) {
+        const m = analyzePortfolio(capped);
+        showToast(
+          locale === 'vi'
+            ? `Đã áp dụng ${note} · Sharpe ${m.sharpeRatio.toFixed(2)}`
+            : `Adopted ${note} · Sharpe ${m.sharpeRatio.toFixed(2)}`,
+        );
+      }
+    },
+    [locale, maxCashCapPct, showToast],
   );
-
-  // Multi-Milestone Life Goals Waterfall
-  const goalsResult = useMemo(
-    () => evaluateMultiGoalPlan(lifeGoals, simulation, simulation.appliedReturnPct),
-    [lifeGoals, simulation],
-  );
-
-  // Generational Estate Transfer & Family Trust Simulation (v4.0 Flagship)
-  const estateResult = useMemo(() => simulateEstateTransfer(estateInput), [estateInput]);
-
-  // Handlers
-  const handleUpdateSimInput = (patch: Partial<WealthSimulationInput>) => {
-    setSimulationInput((prev) => ({ ...prev, ...patch }));
-  };
 
   const handleWeightSlide = (assetId: AssetClassId, nextWeight: number) => {
-    setTargetWeights((prev) => normalizeWeights(prev, assetId, nextWeight));
-  };
-
-  const handleSelectPreset = (weights: WeightMap, label?: string) => {
-    const normalized = normalizeWeights(weights);
-    setTargetWeights(normalized);
-    if (label) {
-      const m = analyzePortfolio(normalized);
-      showToast(
-        locale === 'vi'
-          ? `Đã tối ưu sang ${label} — Sharpe ${m.sharpeRatio.toFixed(2)} (μ ${m.expectedReturnPct}% · σ ${m.volatilityPct}%)`
-          : `Adopted ${label} — Sharpe ${m.sharpeRatio.toFixed(2)} (μ ${m.expectedReturnPct}% · σ ${m.volatilityPct}%)`,
-      );
+    const clamped =
+      assetId === 'cash-reserve' ? Math.min(maxCashCapPct, nextWeight) : nextWeight;
+    let next = normalizeWeights(targetWeights, assetId, clamped);
+    if (next['cash-reserve'] > maxCashCapPct) {
+      next = normalizeWeights(next, 'cash-reserve', maxCashCapPct);
     }
+    setTargetWeights(next);
   };
 
   const handleHoldingChange = (assetId: AssetClassId, amountVnd: number) => {
@@ -339,8 +348,16 @@ export default function App() {
     setCurrentHoldings(applyRebalanceToHoldings(rebalanceSummary));
     showToast(
       locale === 'vi'
-        ? 'Đã áp dụng tái cân bằng danh mục — Độ lệch 0.0% (ΣΔ = 0)'
-        : 'Portfolio rebalanced to target weights — 0.0% drift (ΣΔ = 0)',
+        ? 'Đã khớp lệnh tái cân bằng 0 VND (ΣΔ = 0 ₫)'
+        : 'Executed zero-sum rebalance orders (ΣΔ = 0 VND)',
+    );
+  };
+
+  const handleGenerateRebalanceOrdersHero = () => {
+    showToast(
+      locale === 'vi'
+        ? `Đã tạo lệnh tái cân bằng 0 VND · Luân chuyển ${rebalanceSummary.turnoverPct}% (ΣΔ = ${rebalanceSummary.netDeltaVnd} ₫)`
+        : `Generated zero-sum rebalance orders · Turnover ${rebalanceSummary.turnoverPct}% (ΣΔ = ${rebalanceSummary.netDeltaVnd} VND)`,
     );
   };
 
@@ -348,8 +365,8 @@ export default function App() {
     setCurrentHoldings(createDefaultHoldings());
     showToast(
       locale === 'vi'
-        ? 'Đã nạp dữ liệu lệch thị trường mẫu để mô phỏng tái cân bằng'
-        : 'Simulated market drift restored for rebalance ticket testing',
+        ? 'Đã nạp dữ liệu lệch thị trường mẫu'
+        : 'Restored sample market drift holdings',
     );
   };
 
@@ -360,179 +377,72 @@ export default function App() {
       customExpectedReturnPct: portfolioMetrics.expectedReturnPct,
       customVolatilityPct: portfolioMetrics.volatilityPct,
     }));
-    const simEl = document.getElementById('fire-simulator');
-    if (simEl) simEl.scrollIntoView({ behavior: 'smooth' });
+    unlockAndScrollTo('fire-simulator');
     showToast(
       locale === 'vi'
-        ? `Đã đồng bộ μ=${portfolioMetrics.expectedReturnPct}% · σ=${portfolioMetrics.volatilityPct}% lên Monte Carlo`
-        : `Synced μ=${portfolioMetrics.expectedReturnPct}% · σ=${portfolioMetrics.volatilityPct}% to Monte Carlo`,
+        ? `Đã đồng bộ μ=${portfolioMetrics.expectedReturnPct}% · σ=${portfolioMetrics.volatilityPct}% sang FIRE`
+        : `Synced μ=${portfolioMetrics.expectedReturnPct}% · σ=${portfolioMetrics.volatilityPct}% to FIRE`,
     );
   };
 
-  const handleApplyDefensiveHedge = () => {
-    const hedged = buildDefensiveHedgeWeights(targetWeights);
-    setTargetWeights(hedged);
-    showToast(
-      locale === 'vi'
-        ? 'Đã dịch chuyển +10% sang Vàng SJC & Tiền mặt dự phòng khủng hoảng'
-        : 'Shifted +10% into SJC Gold & High-Yield Cash crisis buffer',
-    );
-  };
+  const handleSealReplayUrl = async () => {
+    try {
+      const seed = simulationInput.seed ?? DEFAULT_MONTE_CARLO_SEED;
+      const encoded = await encodeReplayToken({
+        appId: 'zenith-wealth-fintech',
+        seed,
+        stepCount: simulationInput.horizonYears,
+        params: {
+          lighting: theme === 'dark' ? 'night' : 'daylight',
+          maxCashCap: Number((maxCashCapPct / 100).toFixed(2)),
+          mode: stageMode,
+          preset: macroPreset,
+          wBond: targetWeights['vn-bonds'],
+          wCash: targetWeights['cash-reserve'],
+          wEq: targetWeights['equity-etf'],
+          wGold: targetWeights['gold-commodities'],
+          wTech: targetWeights['tech-ai'],
+        },
+        events: [
+          {
+            frame: 1,
+            action: 'rebalance',
+            value: Number((maxCashCapPct / 100).toFixed(2)),
+          },
+        ],
+      });
 
-  const handleApplyMaxSharpeFromStress = () => {
-    handleSelectPreset(efficientFrontier.maxSharpe.weights, t.frontierMaxSharpe);
-  };
-
-  const handleUpdateTaxConfig = (patch: Partial<VietnamTaxConfig>) => {
-    setTaxConfig((prev) => ({ ...prev, ...patch }));
-  };
-
-  const handleUpdateGoal = (goalId: string, patch: Partial<LifeGoal>) => {
-    setLifeGoals((prev) => prev.map((g) => (g.id === goalId ? { ...g, ...patch } : g)));
-  };
-
-  const handleSyncRetirementGoal = () => {
-    setLifeGoals((prev) =>
-      prev.map((g) =>
-        g.category === 'retirement'
-          ? {
-              ...g,
-              targetAmountRealVnd: Math.max(5_000_000_000, Math.round(simulation.fireTargetRealVnd)),
-              targetYearOffset: simulationInput.horizonYears,
-              goalInflationPct: simulationInput.annualInflationPct,
-              enabled: true,
-            }
-          : g,
-      ),
-    );
-    showToast(
-      locale === 'vi'
-        ? 'Đã đồng bộ mục tiêu Hưu trí từ Ngưỡng FIRE & Chân trời Monte Carlo'
-        : 'Retirement milestone synced to live FIRE target & horizon',
-    );
-  };
-
-  // Estate Transfer Studio handlers (v4.0)
-  const handleUpdateEstateInput = (patch: Partial<EstateTransferInput>) => {
-    setEstateInput((prev) => {
-      const merged = { ...prev, ...patch };
-      if (patch.philanthropyPct !== undefined) {
-        const norm = normalizeEstateAllocation(
-          merged.heirsCount,
-          merged.heirSharesPct,
-          patch.philanthropyPct,
-        );
-        return {
-          ...merged,
-          philanthropyPct: norm.philanthropyPct,
-          heirSharesPct: norm.heirSharesPct,
-        };
+      const url = new URL(window.location.href);
+      url.searchParams.set('replay', encoded.token);
+      window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}${url.hash}`);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url.toString()).catch(() => undefined);
       }
-      return merged;
-    });
-  };
 
-  const handleSelectEstateHeirCount = (count: EstateHeirCount) => {
-    setEstateInput((prev) => {
-      const shares = createLegacyTieredShares(count, prev.philanthropyPct);
-      return {
-        ...prev,
-        heirsCount: count,
-        heirSharesPct: shares,
-      };
-    });
-  };
-
-  const handleSlideHeirShare = (index: number, nextShare: number) => {
-    setEstateInput((prev) => {
-      const norm = normalizeEstateAllocation(
-        prev.heirsCount,
-        prev.heirSharesPct,
-        prev.philanthropyPct,
-        index,
-        nextShare,
+      setReplayStatus({
+        state: 'verified',
+        prngCheck: encoded.payload.prngCheck,
+        digestShort: encoded.digestHex.slice(0, 10),
+      });
+      showToast(
+        locale === 'vi'
+          ? `Đã niêm phong ?replay= SHA-256 ${encoded.digestHex.slice(0, 10)}`
+          : `Sealed tamper-evident ?replay= SHA-256 ${encoded.digestHex.slice(0, 10)}`,
       );
-      return {
-        ...prev,
-        heirSharesPct: norm.heirSharesPct,
-        philanthropyPct: norm.philanthropyPct,
-      };
-    });
+    } catch {
+      showToast(locale === 'vi' ? 'Không thể tạo mã ?replay=' : 'Unable to seal ?replay= token');
+    }
   };
 
-  const handleApplyEstatePreset = (mode: 'equal' | 'legacy') => {
-    setEstateInput((prev) => ({
-      ...prev,
-      heirSharesPct:
-        mode === 'equal'
-          ? createEqualHeirShares(prev.heirsCount, prev.philanthropyPct)
-          : createLegacyTieredShares(prev.heirsCount, prev.philanthropyPct),
-    }));
-  };
-
-  const handleExportEstateMarkdown = () => {
-    const md = buildEstateMandateMarkdown(estateResult, currency, locale);
-    triggerTextDownload(
-      `zenith-estate-mandate-${currency.toLowerCase()}.md`,
-      md,
-      'text/markdown;charset=utf-8',
-    );
-    showToast(
-      locale === 'vi'
-        ? 'Đã xuất Hồ Sơ Ủy Thác Di Sản & Family Trust (.md UTF-8 BOM)'
-        : 'Exported Private Estate & Family Trust Mandate (.md UTF-8 BOM)',
-    );
-  };
-
-  const handleExportWealthCsv = () => {
-    const csv = buildWealthProjectionCsvBom(simulation, currency, locale);
-    triggerTextDownload(
-      `zenith-fire-projection-${currency.toLowerCase()}.csv`,
-      csv,
-      'text/csv;charset=utf-8',
-    );
-    showToast(
-      locale === 'vi'
-        ? 'Đã xuất bảng mô phỏng FIRE định dạng CSV (UTF-8 BOM)'
-        : 'Exported Monte Carlo FIRE projection CSV (UTF-8 BOM)',
-    );
-  };
-
-  const handleExportRebalanceCsv = () => {
-    const csv = buildRebalanceCsvBom(rebalanceSummary, currency, locale);
-    triggerTextDownload(
-      `zenith-rebalance-tickets-${currency.toLowerCase()}.csv`,
-      csv,
-      'text/csv;charset=utf-8',
-    );
-    showToast(
-      locale === 'vi'
-        ? 'Đã xuất phiếu lệnh tái cân bằng CSV (UTF-8 BOM)'
-        : 'Exported Auto-Rebalance Trade Tickets CSV (UTF-8 BOM)',
-    );
-  };
-
-  const handleSync3DFrontierToFire = (expectedReturnPct: number, volatilityPct: number) => {
-    setSimulationInput((prev) => ({
-      ...prev,
-      riskProfile: 'portfolio',
-      customExpectedReturnPct: expectedReturnPct,
-      customVolatilityPct: volatilityPct,
-    }));
-    const simEl = document.getElementById('fire-simulator');
-    if (simEl) simEl.scrollIntoView({ behavior: 'smooth' });
-    showToast(
-      locale === 'vi'
-        ? `Đã đồng bộ 3D Frontier μ=${expectedReturnPct.toFixed(1)}% · σ=${volatilityPct.toFixed(1)}% vào Monte Carlo FIRE`
-        : `Synced 3D Frontier μ=${expectedReturnPct.toFixed(1)}% · σ=${volatilityPct.toFixed(1)}% to Monte Carlo FIRE`,
-    );
-  };
-
-  const handleSaveCurrentPlan = (name: string) => {
+  const handleSaveCurrentPlan = (
+    name: string,
+    taxConfig: VietnamTaxConfig,
+    lifeGoals: LifeGoal[],
+  ) => {
     const newPlan: SavedWealthPlan = {
       id: `plan-${Date.now()}`,
       name,
-      clientTier: 'SWISS PRIVATE V5',
+      clientTier: 'ZURICH PRIVATE',
       savedAtIso: new Date().toISOString(),
       simulationInput: effectiveSimInput,
       targetWeights: { ...targetWeights },
@@ -545,255 +455,208 @@ export default function App() {
     };
     setSavedPlans((prev) => [newPlan, ...prev]);
     showToast(
-      locale === 'vi' ? `Đã lưu hồ sơ "${name}" vào thiết bị` : `Saved client profile "${name}"`,
+      locale === 'vi' ? `Đã lưu hồ sơ "${name}"` : `Saved client profile "${name}"`,
     );
   };
 
   const handleLoadPlan = (plan: SavedWealthPlan) => {
     setSimulationInput(plan.simulationInput);
-    setTargetWeights(normalizeWeights(plan.targetWeights));
+    let norm = normalizeWeights(plan.targetWeights);
+    if (norm['cash-reserve'] > maxCashCapPct) {
+      norm = normalizeWeights(norm, 'cash-reserve', maxCashCapPct);
+    }
+    setTargetWeights(norm);
     setCurrentHoldings(plan.currentHoldings);
-    if (plan.taxConfig) {
-      setTaxConfig(plan.taxConfig);
-    }
-    if (plan.lifeGoals && plan.lifeGoals.length > 0) {
-      setLifeGoals(plan.lifeGoals);
-    }
     showToast(
       locale === 'vi' ? `Đã nạp hồ sơ "${plan.name}"` : `Loaded client profile "${plan.name}"`,
     );
-  };
-
-  const handleDeletePlan = (planId: string) => {
-    setSavedPlans((prev) => prev.filter((p) => p.id !== planId));
-  };
-
-  const handlePrintBlueprint = () => {
-    setBlueprintModalOpen(true);
   };
 
   return (
     <div className="min-h-screen bg-[var(--zw-bg)] text-[var(--zw-ink)]">
       <div className="no-print">
         <Header
-          t={t}
           locale={locale}
           currency={currency}
-          theme={theme}
           savedPlansCount={savedPlans.length}
           onLocaleChange={setLocale}
           onCurrencyChange={setCurrency}
-          onThemeToggle={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          onOpenSavedPlans={() => setPlansDrawerOpen(true)}
-          onPrintBlueprint={handlePrintBlueprint}
+          onOpenSavedPlans={() => {
+            setWorkbenchUnlocked(true);
+            setPlansDrawerOpen(true);
+          }}
+          onPrintBlueprint={() => {
+            setWorkbenchUnlocked(true);
+            setBlueprintModalOpen(true);
+          }}
+          onNavigateSection={(id) => unlockAndScrollTo(id)}
+          onToggleShortcuts={() => setShortcutHelpOpen((p) => !p)}
         />
 
         <main>
-          {/* v5.0 Flagship: 60fps Three.js PBR Swiss Efficient Frontier & Risk-Yield Surface */}
-          <Suspense fallback={<Hero3DSkeleton />}>
-            <WealthFrontier3DStage
-              locale={locale}
-              currency={currency}
-              theme={theme}
-              onSyncPortfolioToFire={handleSync3DFrontierToFire}
-            />
-          </Suspense>
+          <WealthFrontier3DStage
+            locale={locale}
+            currency={currency}
+            theme={theme}
+            targetWeights={targetWeights}
+            portfolioMetrics={portfolioMetrics}
+            frontier={efficientFrontier}
+            rebalanceSummary={rebalanceSummary}
+            simulationInput={effectiveSimInput}
+            simulation={simulation}
+            maxCashCapPct={maxCashCapPct}
+            macroPreset={macroPreset}
+            stageMode={stageMode}
+            replayStatus={replayStatus}
+            onThemeToggle={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            onChangeWeights={handleChangeWeights}
+            onChangeMaxCashCapPct={setMaxCashCapPct}
+            onChangeMacroPreset={setMacroPreset}
+            onChangeStageMode={setStageMode}
+            onGenerateRebalanceOrders={handleGenerateRebalanceOrdersHero}
+            onJumpDeepWorkbench={() => setWorkbenchUnlocked(true)}
+            onSealReplayUrl={handleSealReplayUrl}
+          />
 
-          <Suspense
-            fallback={<SectionLoadingSkeleton label="LOADING MONTE CARLO FIRE WORKBENCH..." />}
-          >
-            <FireSimulatorSection
-              t={t}
-              locale={locale}
-              currency={currency}
-              consolidatedAumVnd={estateInput.estateAumVnd}
-              estateTrustPreservedVnd={estateResult.netRealWealthPreservedVnd}
-              input={effectiveSimInput}
-              simulation={simulation}
-              portfolioMetrics={portfolioMetrics}
-              chartMode={chartMode}
-              onChartModeChange={setChartMode}
-              onUpdateInput={handleUpdateSimInput}
-              onExportCsv={handleExportWealthCsv}
-              onOpenSavePlan={() => setPlansDrawerOpen(true)}
-            />
-          </Suspense>
+          {/* Single Deferred Deep Quantitative Workbench Chunk (Rule 5: <=4 eager T=0 chunks + 1 deferred) */}
+          {workbenchUnlocked ? (
+            <Suspense
+              fallback={
+                <section className="border-b border-[var(--zw-border)] bg-[var(--zw-bg)] py-16">
+                  <div className="mx-auto max-w-[1440px] px-4">
+                    <div className="zw-card flex min-h-[480px] items-center justify-center rounded-2xl p-8">
+                      <span className="font-mono-tabular text-xs font-bold tracking-[0.14em] text-[var(--zw-ink-muted)]">
+                        LOADING QUANTITATIVE PRIVATE BANKING WORKBENCH...
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              }
+            >
+              <WorkbenchDeepSuite
+                locale={locale}
+                currency={currency}
+                simulationInput={simulationInput}
+                effectiveSimInput={effectiveSimInput}
+                simulation={simulation}
+                portfolioMetrics={portfolioMetrics}
+                targetWeights={targetWeights}
+                currentHoldings={currentHoldings}
+                efficientFrontier={efficientFrontier}
+                efficiencyGap={efficiencyGap}
+                rebalanceSummary={rebalanceSummary}
+                savedPlans={savedPlans}
+                plansDrawerOpen={plansDrawerOpen}
+                blueprintModalOpen={blueprintModalOpen}
+                selectedTier={selectedTier}
+                onUpdateSimInput={(patch) => setSimulationInput((prev) => ({ ...prev, ...patch }))}
+                onOpenSavePlan={() => setPlansDrawerOpen(true)}
+                onClosePlansDrawer={() => setPlansDrawerOpen(false)}
+                onSaveCurrentPlan={handleSaveCurrentPlan}
+                onLoadPlan={handleLoadPlan}
+                onDeletePlan={(id) => setSavedPlans((prev) => prev.filter((p) => p.id !== id))}
+                onWeightSlide={handleWeightSlide}
+                onSelectPreset={handleChangeWeights}
+                onHoldingChange={handleHoldingChange}
+                onExecuteRebalance={handleExecuteRebalance}
+                onResetDrift={handleResetDrift}
+                onSyncToFire={handleSyncToFire}
+                onPrintBlueprint={() => setBlueprintModalOpen(true)}
+                onCloseBlueprintModal={() => setBlueprintModalOpen(false)}
+                onSelectTier={setSelectedTier}
+                onShowToast={showToast}
+              />
+            </Suspense>
+          ) : (
+            <section
+              id="workbench-preview-gate"
+              className="border-b border-[var(--zw-border)] bg-[var(--zw-bg)] py-12"
+            >
+              <div className="mx-auto max-w-[1440px] px-4">
+                <div className="zw-card flex min-h-[500px] flex-col items-start justify-between gap-6 rounded-2xl p-6 sm:p-8">
+                  <div className="max-w-3xl space-y-2.5">
+                    <span className="font-mono-tabular inline-block rounded-full border border-[var(--zw-gold)]/50 bg-[var(--zw-gold-soft)] px-3 py-1 text-[10px] font-bold tracking-[0.14em] text-[var(--zw-gold)]">
+                      ZÜRICH QUANTITATIVE SUITE · DEFERRED ON-DEMAND ENGINE
+                    </span>
+                    <h2 className="font-editorial text-2xl font-bold text-[var(--zw-ink)] sm:text-3xl">
+                      {locale === 'vi'
+                        ? 'Studio Markowitz 40 Danh Mục, FIRE 200 Kịch Bản, FX/TLH & Di Sản Family Trust'
+                        : '40-Portfolio Markowitz Studio, 200-Path FIRE, FX/TLH & Family Trust Suite'}
+                    </h2>
+                    <p className="text-sm leading-relaxed text-[var(--zw-ink-muted)]">
+                      {locale === 'vi'
+                        ? 'Cuộn xuống hoặc chọn Bàn Định Lượng để mở ngay toàn bộ bảng phiếu lệnh tái cân bằng 0 VND, kiểm định khủng hoảng vĩ mô 4 thời kỳ, tối ưu thuế Việt Nam và kế hoạch chuyển giao di sản 25 năm.'
+                        : 'Scroll naturally or open the Deep Workbench to inspect cash-neutral 0 VND trade tickets, 4-regime historical crisis replay, multi-currency FX forward hedging, and 25-year generational trust modeling.'}
+                    </p>
+                  </div>
 
-          <Suspense
-            fallback={<SectionLoadingSkeleton label="LOADING MARKOWITZ 40-PORTFOLIO STUDIO..." />}
-          >
-            <PortfolioOptimizerSection
-              t={t}
-              locale={locale}
-              currency={currency}
-              targetWeights={targetWeights}
-              currentHoldings={currentHoldings}
-              metrics={portfolioMetrics}
-              frontier={efficientFrontier}
-              efficiencyGap={efficiencyGap}
-              rebalanceSummary={rebalanceSummary}
-              onWeightSlide={handleWeightSlide}
-              onSelectPreset={handleSelectPreset}
-              onHoldingChange={handleHoldingChange}
-              onExecuteRebalance={handleExecuteRebalance}
-              onResetDrift={handleResetDrift}
-              onExportRebalanceCsv={handleExportRebalanceCsv}
-              onSyncToFire={handleSyncToFire}
-            />
-          </Suspense>
+                  <div className="grid w-full gap-3 sm:grid-cols-3">
+                    <div className="rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)] p-4">
+                      <div className="font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
+                        01 · FISTA &amp; ZERO-SUM REBALANCE
+                      </div>
+                      <p className="mt-1 text-xs text-[var(--zw-ink-muted)]">
+                        {locale === 'vi'
+                          ? '40 danh mục biên hiệu quả & khớp lệnh chênh lệch 0 VND.'
+                          : '40 optimal frontier nodes & exact 0 VND integer trade reconciliation.'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)] p-4">
+                      <div className="font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
+                        02 · 200-PATH GBM &amp; CRISIS REPLAY
+                      </div>
+                      <p className="mt-1 text-xs text-[var(--zw-ink-muted)]">
+                        {locale === 'vi'
+                          ? 'Phân vị P10/P50/P90 sau lạm phát & kiểm định sức bền khủng hoảng.'
+                          : 'Inflation-discounted P10/P50/P90 quantiles & 4-regime stress drawdown.'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[var(--zw-border)] bg-[var(--zw-bg)] p-4">
+                      <div className="font-mono-tabular text-[10px] font-bold text-[var(--zw-gold)]">
+                        03 · FX HEDGE &amp; ESTATE TRUST
+                      </div>
+                      <p className="mt-1 text-xs text-[var(--zw-ink-muted)]">
+                        {locale === 'vi'
+                          ? 'Phòng ngừa tỷ giá VND/USD/EUR/Vàng & quỹ tín thác gia tộc.'
+                          : 'Wash-sale-safe tax-loss harvesting & 25-year family trust preservation.'}
+                      </p>
+                    </div>
+                  </div>
 
-          <Suspense
-            fallback={<SectionLoadingSkeleton label="LOADING CRISIS STRESS-TEST ENGINE..." />}
-          >
-            <CrisisReplayPanel
-              t={t}
-              locale={locale}
-              currency={currency}
-              suite={stressSuite}
-              onApplyDefensiveHedge={handleApplyDefensiveHedge}
-              onApplyMaxSharpe={handleApplyMaxSharpeFromStress}
-            />
-          </Suspense>
-
-          <Suspense
-            fallback={<SectionLoadingSkeleton label="LOADING VIETNAM TAX & LIFE GOALS..." />}
-          >
-            <TaxAndGoalsSection
-              t={t}
-              locale={locale}
-              currency={currency}
-              taxConfig={taxConfig}
-              taxResult={taxResult}
-              goalsResult={goalsResult}
-              onUpdateTaxConfig={handleUpdateTaxConfig}
-              onUpdateGoal={handleUpdateGoal}
-              onSyncRetirementGoal={handleSyncRetirementGoal}
-            />
-          </Suspense>
-
-          <Suspense
-            fallback={
-              <SectionLoadingSkeleton label="LOADING MULTI-CURRENCY FX & TAX-LOSS HARVESTING LAB..." />
-            }
-          >
-            <TaxFxHedgingPanel
-              locale={locale}
-              currency={currency}
-              portfolioAumVnd={Math.max(
-                rebalanceSummary.totalPortfolioVnd,
-                simulationInput.initialCapitalVnd,
-                12_000_000_000,
-              )}
-              projectedRetirementCorpusVnd={Math.max(
-                simulation.finalPoint.p50Real,
-                simulation.fireTargetRealVnd,
-              )}
-              annualInflationPct={simulationInput.annualInflationPct}
-            />
-          </Suspense>
-
-          {/* v4.0 Flagship: Generational Wealth Transfer, Family Trust & Estate Liquidity Studio */}
-          <Suspense
-            fallback={
-              <SectionLoadingSkeleton label="LOADING GENERATIONAL ESTATE & FAMILY TRUST STUDIO..." />
-            }
-          >
-            <EstateTransferStudio
-              locale={locale}
-              currency={currency}
-              input={estateInput}
-              result={estateResult}
-              onUpdateInput={handleUpdateEstateInput}
-              onSelectHeirCount={handleSelectEstateHeirCount}
-              onSlideHeirShare={handleSlideHeirShare}
-              onApplyPreset={handleApplyEstatePreset}
-              onExportMarkdown={handleExportEstateMarkdown}
-              onPrintDossier={handlePrintBlueprint}
-            />
-          </Suspense>
-
-          <Suspense
-            fallback={<SectionLoadingSkeleton label="LOADING PRIVATE ADVISORY MANDATES..." />}
-          >
-            <AdvisorySection
-              t={t}
-              locale={locale}
-              currency={currency}
-              onSelectTier={(tier) => setSelectedTier(tier)}
-            />
-          </Suspense>
+                  <button
+                    type="button"
+                    onClick={() => setWorkbenchUnlocked(true)}
+                    className="font-mono-tabular cursor-pointer rounded-xl bg-[var(--zw-forest)] px-4 py-2.5 text-xs font-bold text-[var(--zw-forest-ink)] transition-colors hover:bg-[var(--zw-forest-hover)]"
+                  >
+                    {locale === 'vi'
+                      ? 'Mở Toàn Bộ Bàn Định Lượng Chuyên Sâu'
+                      : 'Mount Full Quantitative Deep Workbench'}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
         </main>
 
-        <Footer t={t} />
+        <Footer locale={locale} />
       </div>
 
       <StudioShortcutLegend
         locale={locale}
         open={shortcutHelpOpen}
-        onToggle={() => setShortcutHelpOpen((prev) => !prev)}
         onClose={() => setShortcutHelpOpen(false)}
         items={ZENITH_SHORTCUT_ITEMS}
       />
 
-      {/* Lazy-Loaded A4 Private Wealth & Family Estate Mandate Preview & Print Modal */}
-      {blueprintModalOpen && (
-        <Suspense fallback={null}>
-          <BlueprintPrintModal
-            open={blueprintModalOpen}
-            locale={locale}
-            currency={currency}
-            simulation={simulation}
-            portfolioMetrics={portfolioMetrics}
-            frontier={efficientFrontier}
-            targetWeights={targetWeights}
-            rebalanceSummary={rebalanceSummary}
-            stressSuite={stressSuite}
-            taxResult={taxResult}
-            goalsResult={goalsResult}
-            estateResult={estateResult}
-            onClose={() => setBlueprintModalOpen(false)}
-          />
-        </Suspense>
-      )}
-
-      {/* Lazy-Loaded MBBank VietQR Checkout Modal (isolates qrcode chunk) */}
-      {selectedTier && (
-        <Suspense fallback={null}>
-          <VietQrCheckoutModal
-            tier={selectedTier}
-            t={t}
-            locale={locale}
-            currency={currency}
-            onClose={() => setSelectedTier(null)}
-          />
-        </Suspense>
-      )}
-
-      {plansDrawerOpen && (
-        <Suspense fallback={null}>
-          <SavedPlansDrawer
-            open={plansDrawerOpen}
-            t={t}
-            locale={locale}
-            currency={currency}
-            plans={savedPlans}
-            onClose={() => setPlansDrawerOpen(false)}
-            onSaveCurrent={handleSaveCurrentPlan}
-            onLoadPlan={handleLoadPlan}
-            onDeletePlan={handleDeletePlan}
-          />
-        </Suspense>
-      )}
-
-      {/* Institutional Toast Notification */}
+      {/* Top-Right Toast (Zero bottom viewport overlap per Rule 14) */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed bottom-5 right-5 z-50 max-w-sm rounded-xl border border-[var(--zw-gold)]/60 bg-[var(--zw-forest)] px-4 py-3 text-xs font-medium text-[var(--zw-forest-ink)] shadow-xl"
+          className="no-print fixed right-4 top-16 z-50 max-w-sm rounded-xl border border-[#C8A253]/70 bg-[#0F5132] px-3.5 py-2.5 text-xs font-medium text-[#F6F4EE] shadow-lg"
         >
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#D4AE5E]" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#E5C886]" />
             <span>{toastMessage}</span>
           </div>
         </div>

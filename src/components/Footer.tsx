@@ -1,15 +1,17 @@
-import type { CopyDictionary } from '../i18n/translations';
+import type { Locale } from '../types/wealth';
 import { MBBANK_CONFIG } from '../engines/vietqr';
 import { ZenithLogoIcon } from './Icons';
 
 interface FooterProps {
-  t: CopyDictionary;
+  locale: Locale;
 }
 
-export function Footer({ t }: FooterProps) {
+export function Footer({ locale }: FooterProps) {
+  const isVi = locale === 'vi';
+
   return (
-    <footer className="no-print bg-[var(--zw-bg)] py-10">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <footer className="no-print border-t border-[var(--zw-border)] bg-[var(--zw-bg)] py-10 pb-14">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
         <div className="grid gap-6 border-b border-[var(--zw-border)] pb-8 md:grid-cols-12">
           <div className="space-y-3 md:col-span-6">
             <div className="flex items-center gap-2.5">
@@ -19,12 +21,14 @@ export function Footer({ t }: FooterProps) {
                   ZENITH WEALTH
                 </div>
                 <div className="font-mono-tabular text-[10px] tracking-[0.16em] text-[var(--zw-ink-muted)]">
-                  {t.brandSubtitle}
+                  ZÜRICH BAHNHOFSTRASSE · SAIGON PRIVATE DESK
                 </div>
               </div>
             </div>
             <p className="max-w-lg text-xs leading-relaxed text-[var(--zw-ink-muted)]">
-              {t.footerTagline}
+              {isVi
+                ? 'Nền tảng Swiss Private Banking 3D WebGL2 & Quản trị Gia sản Định lượng Full-Stack bởi Trương Văn Tình · TVT Studio.'
+                : 'Zurich Bahnhofstrasse 3D WebGL2 Private Banking & Quantitative Wealth Platform by Truong Van Tinh · TVT Studio.'}
             </p>
           </div>
 
@@ -46,8 +50,8 @@ export function Footer({ t }: FooterProps) {
               Quantitative Desks
             </div>
             <div className="space-y-1 text-xs text-[var(--zw-ink-muted)]">
+              <div>Zurich · Bahnhofstrasse Gallery</div>
               <div>Ho Chi Minh City · District 1</div>
-              <div>Singapore · Marina Bay Financial</div>
               <div className="font-mono-tabular text-[11px] text-[var(--zw-ink)]">
                 tinhkun102@gmail.com
               </div>
@@ -56,9 +60,13 @@ export function Footer({ t }: FooterProps) {
         </div>
 
         <div className="mt-6 flex flex-col justify-between gap-2 text-[11px] text-[var(--zw-ink-muted)] sm:flex-row sm:items-center">
-          <p className="max-w-2xl">{t.footerDisclaimer}</p>
-          <span className="shrink-0 font-mono-tabular font-semibold text-[var(--zw-ink)]">
-            {t.footerRights}
+          <p className="max-w-2xl">
+            {isVi
+              ? 'Mô hình FISTA Markowitz, Monte Carlo GBM 200 kịch bản, Tái cân bằng 0 VND và Di sản Family Trust phục vụ hoạch định định lượng chuyên sâu.'
+              : 'FISTA Markowitz Optimization, 200-Path GBM Monte Carlo, Zero-Sum VND Rebalancing, and Family Trust models for quantitative wealth planning.'}
+          </p>
+          <span className="font-mono-tabular shrink-0 font-semibold text-[var(--zw-ink)]">
+            Zenith Wealth Private · TVT Studio 2026
           </span>
         </div>
       </div>
