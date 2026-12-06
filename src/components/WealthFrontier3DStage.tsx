@@ -778,7 +778,7 @@ export default function WealthFrontier3DStage({
                 </div>
               )}
 
-              {/* Dynamic 3D Projected Callout Pills (Rule 7 dynamic subtitles, Rule 11 zero backdrop-blur) */}
+              {/* Dynamic 3D Projected Callout Pills (Rule 7 dynamic subtitles, Rule 11 zero) */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 {HERO_ORB_DESCRIPTORS.map((orb) => {
                   const wPct = targetWeights[orb.id] ?? 0;
