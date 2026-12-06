@@ -61,6 +61,7 @@ import {
 import WealthFrontier3DStage from './components/WealthFrontier3DStage';
 
 const WorkbenchDeepSuite = lazy(() => import('./components/WorkbenchDeepSuite'));
+const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
 const ZENITH_SECTION_IDS = [
   'top',
@@ -110,6 +111,7 @@ export default function App() {
   const [savedPlans, setSavedPlans] = useState<SavedWealthPlan[]>(() => loadSavedPlans());
   const [plansDrawerOpen, setPlansDrawerOpen] = useState(false);
   const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<AdvisoryTier | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -137,16 +139,19 @@ export default function App() {
 
   useEffect(() => {
     const anyModalOpen =
-      shortcutHelpOpen || plansDrawerOpen || blueprintModalOpen || Boolean(selectedTier);
+      shortcutHelpOpen || plansDrawerOpen || blueprintModalOpen || docsOpen || Boolean(selectedTier);
     window.dispatchEvent(
       new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: anyModalOpen } }),
     );
-  }, [shortcutHelpOpen, plansDrawerOpen, blueprintModalOpen, selectedTier]);
+  }, [shortcutHelpOpen, plansDrawerOpen, blueprintModalOpen, docsOpen, selectedTier]);
 
   // Wave 15 Anti-Lag: post-scroll 280ms settle mount via startTransition (never mid-wheel-burst!)
   useEffect(() => {
     if (workbenchUnlocked) return;
     let settleTimer = 0;
+    const docsPrefetchTimer = window.setTimeout(() => {
+      void import('./components/ProjectDocsDrawer').catch(() => {});
+    }, 750);
     const prefetchTimer = window.setTimeout(() => {
       const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       const run = () => { void import('./components/WorkbenchDeepSuite').catch(() => {}); };
@@ -164,6 +169,7 @@ export default function App() {
     window.addEventListener('scroll', armSettle, { passive: true });
     window.addEventListener('wheel', armSettle, { passive: true });
     return () => {
+      window.clearTimeout(docsPrefetchTimer);
       window.clearTimeout(prefetchTimer);
       if (settleTimer) window.clearTimeout(settleTimer);
       window.removeEventListener('scroll', armSettle);
@@ -290,6 +296,10 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (docsOpen) {
+          setDocsOpen(false);
+          return;
+        }
         if (blueprintModalOpen) {
           setBlueprintModalOpen(false);
           return;
@@ -330,7 +340,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [shortcutHelpOpen, blueprintModalOpen, selectedTier, plansDrawerOpen, unlockAndScrollTo]);
+  }, [shortcutHelpOpen, blueprintModalOpen, docsOpen, selectedTier, plansDrawerOpen, unlockAndScrollTo]);
 
   // Core quantitative computations shared with 3D Hero Stage (deferred Monte Carlo for 0ms clicks/sliders!)
   const portfolioMetrics = useMemo(() => analyzePortfolio(targetWeights), [targetWeights]);
@@ -539,6 +549,10 @@ export default function App() {
           savedPlansCount={savedPlans.length}
           onLocaleChange={(next) => startTransition(() => setLocale(next))}
           onCurrencyChange={(next) => startTransition(() => setCurrency(next))}
+          onOpenDocs={() => setDocsOpen(true)}
+          onPrefetchDocs={() => {
+            void import('./components/ProjectDocsDrawer').catch(() => {});
+          }}
           onOpenSavedPlans={() => {
             startTransition(() => {
               setWorkbenchUnlocked(true);
@@ -721,6 +735,17 @@ export default function App() {
         onClose={() => setShortcutHelpOpen(false)}
         items={ZENITH_SHORTCUT_ITEMS}
       />
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer
+            locale={locale}
+            open={docsOpen}
+            onOpenChange={setDocsOpen}
+            hideLauncher
+          />
+        </Suspense>
+      )}
 
       {/* Top-Right Toast (Zero bottom viewport overlap per Rule 14) */}
       {toastMessage && (

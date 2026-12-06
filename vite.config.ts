@@ -25,7 +25,8 @@ export default defineConfig({
             !dep.includes('Advisory') &&
             !dep.includes('Blueprint') &&
             !dep.includes('Booking') &&
-            !dep.includes('SavedPlans'),
+            !dep.includes('SavedPlans') &&
+            !dep.includes('ProjectDocsDrawer'),
         );
       },
     },

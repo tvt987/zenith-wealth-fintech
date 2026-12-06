@@ -1,5 +1,5 @@
 import type { Currency, Locale } from '../types/wealth';
-import { BookmarkIcon, PrinterIcon, ZenithLogoIcon } from './Icons';
+import { BookmarkIcon, FileTextIcon, PrinterIcon, ZenithLogoIcon } from './Icons';
 
 interface HeaderProps {
   locale: Locale;
@@ -7,6 +7,8 @@ interface HeaderProps {
   savedPlansCount: number;
   onLocaleChange: (locale: Locale) => void;
   onCurrencyChange: (currency: Currency) => void;
+  onOpenDocs: () => void;
+  onPrefetchDocs?: () => void;
   onOpenSavedPlans: () => void;
   onPrintBlueprint: () => void;
   onNavigateSection: (sectionId: string) => void;
@@ -19,6 +21,8 @@ export function Header({
   savedPlansCount,
   onLocaleChange,
   onCurrencyChange,
+  onOpenDocs,
+  onPrefetchDocs,
   onOpenSavedPlans,
   onPrintBlueprint,
   onNavigateSection,
@@ -148,6 +152,20 @@ export function Header({
               EN
             </button>
           </div>
+
+          {/* Project Docs & Engineering Dossier Launcher (Docked in Masthead — Zero HUD Overlap) */}
+          <button
+            type="button"
+            onClick={onOpenDocs}
+            onMouseEnter={onPrefetchDocs}
+            onFocus={onPrefetchDocs}
+            data-testid="project-docs-launcher"
+            aria-label={isVi ? 'Mở Tài Liệu Kỹ Thuật Dự Án' : 'Open Project Documentation & Tech Dossier'}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--zw-gold)]/70 bg-[var(--zw-gold-soft)] px-2 sm:px-2.5 text-[11px] font-bold text-[var(--zw-ink)] transition-colors hover:border-[var(--zw-gold)] hover:bg-[var(--zw-forest)] hover:text-[var(--zw-forest-ink)]"
+          >
+            <FileTextIcon className="h-3.5 w-3.5 shrink-0 text-[var(--zw-gold)]" />
+            <span className="hidden sm:inline">{isVi ? 'Tài Liệu' : 'Docs & Tech'}</span>
+          </button>
 
           {/* Client Profiles */}
           <button
