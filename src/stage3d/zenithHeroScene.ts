@@ -276,6 +276,7 @@ export interface ZenithHeroSceneHandle {
   nudgeZoom(deltaRadius: number): void;
   resetOrbit(): void;
   setHoveredOrb(assetId: AssetClassId | null): void;
+  applyHoveredOrb(assetId: AssetClassId | null): void;
   triggerRebalancePulse(): void;
   updateFrame(dt: number, elapsedSec: number): void;
   getOrbWorldPositions(): Readonly<Record<AssetClassId, THREE.Vector3>>;
@@ -297,9 +298,11 @@ export function buildZenithHeroScene(
   const heroAnchor = new THREE.Vector3(0, 0.35, -0.15);
   const heroRadius = 3.6;
 
-  // Dual Studio PMREM Environments (Daylight pre-baked; Obsidian Night baked lazily on first toggle)
+  const isSw = renderer.shadowMap.type === THREE.PCFShadowMap;
+
+  // Dual Studio PMREM Environments cached ONCE upfront (zero PMREM bake inside click handlers!)
   const daylightPmrem = new AtelierSoftboxPMREM(renderer);
-  let nightPmrem: ObsidianLabPMREM | null = null;
+  const nightPmrem = new ObsidianLabPMREM(renderer);
   scene.environment = daylightPmrem.texture;
   scene.environmentIntensity = 0.85;
 
@@ -310,7 +313,7 @@ export function buildZenithHeroScene(
   const keyLight = new THREE.DirectionalLight('#FFF7E8', 1.65);
   keyLight.position.set(8.5, 13.8, 9.2);
   keyLight.castShadow = true;
-  const shadowRes = renderer.shadowMap.type === THREE.PCFShadowMap ? 512 : 2048;
+  const shadowRes = isSw ? 512 : 1024;
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 36;
@@ -333,7 +336,7 @@ export function buildZenithHeroScene(
   // Procedural PBR Stacks (>= 16 unique PBR textures across visible materials)
   // -------------------------------------------------------------------------
   const travertineMain = createItalianTravertinePbr({
-    size: 256,
+    size: isSw ? 128 : 256,
     seed: 108,
     repeatX: 2.2,
     repeatY: 2.2,
@@ -526,135 +529,40 @@ export function buildZenithHeroScene(
 
   // -------------------------------------------------------------------------
   // 2. Sculpted 88x88 Markowitz Efficient-Frontier Relief Monolith + Skirt
+  //    Precompute BOTH Calm & Rate-Shock topologies once at init -> 0ms click swap!
   // -------------------------------------------------------------------------
-  const vertCount = HERO_GRID_SIZE * HERO_GRID_SIZE;
-  const currentPos = new Float32Array(vertCount * 3);
-  const targetPos = new Float32Array(vertCount * 3);
-  const currentSharpe = new Float32Array(vertCount);
-  const targetSharpe = new Float32Array(vertCount);
-  const currentStress = new Float32Array(vertCount);
-  const targetStress = new Float32Array(vertCount);
-
-  const computeTargetSurfaceArrays = (isRateShock: boolean) => {
-    for (let iz = 0; iz < HERO_GRID_SIZE; iz += 1) {
-      const v = iz / (HERO_GRID_SIZE - 1);
-      const ret = HERO_RETURN_MIN + v * (HERO_RETURN_MAX - HERO_RETURN_MIN);
-      for (let ix = 0; ix < HERO_GRID_SIZE; ix += 1) {
-        const u = ix / (HERO_GRID_SIZE - 1);
-        const sig = HERO_SIGMA_MIN + u * (HERO_SIGMA_MAX - HERO_SIGMA_MIN);
-        const xz = sigmaReturnToWorldXZ(sig, ret);
-        const ev = evaluateMonolithVertex(sig, ret, isRateShock);
-        const idx = iz * HERO_GRID_SIZE + ix;
-        targetPos[idx * 3] = xz.x;
-        targetPos[idx * 3 + 1] = ev.height;
-        targetPos[idx * 3 + 2] = xz.z;
-        targetSharpe[idx] = ev.sharpeNorm;
-        targetStress[idx] = ev.stress;
-      }
-    }
-  };
-
-  const initRateShock = initialState.macroPreset === 'rate-shock-2022';
-  computeTargetSurfaceArrays(initRateShock);
-  currentPos.set(targetPos);
-  currentSharpe.set(targetSharpe);
-  currentStress.set(targetStress);
-
-  const surfaceGeo = new THREE.BufferGeometry();
-  const posAttr = new THREE.BufferAttribute(currentPos, 3);
-  const sharpeAttr = new THREE.BufferAttribute(currentSharpe, 1);
-  const stressAttr = new THREE.BufferAttribute(currentStress, 1);
-  surfaceGeo.setAttribute('position', posAttr);
-  surfaceGeo.setAttribute('aSharpe', sharpeAttr);
-  surfaceGeo.setAttribute('aStress', stressAttr);
+  const gridN = isSw ? 56 : HERO_GRID_SIZE;
+  const vertCount = gridN * gridN;
+  const skirtVerts = (gridN - 1) * 4 * 6;
+  const CUTAWAY_Z = 0.22;
+  const cutCols = isSw ? 40 : 64;
+  const cutRows = isSw ? 12 : 18;
 
   const surfIndices: number[] = [];
-  for (let iz = 0; iz < HERO_GRID_SIZE - 1; iz += 1) {
-    for (let ix = 0; ix < HERO_GRID_SIZE - 1; ix += 1) {
-      const a = iz * HERO_GRID_SIZE + ix;
+  for (let iz = 0; iz < gridN - 1; iz += 1) {
+    for (let ix = 0; ix < gridN - 1; ix += 1) {
+      const a = iz * gridN + ix;
       const b = a + 1;
-      const c = a + HERO_GRID_SIZE;
+      const c = a + gridN;
       const d = c + 1;
       surfIndices.push(a, b, c, b, d, c);
     }
   }
-  surfaceGeo.setIndex(surfIndices);
-  surfaceGeo.computeVertexNormals();
 
-  const surfaceMat = createMarkowitzSurfaceMaterial({
-    normalMap: travertineMain.normalMap,
-    roughnessMap: travertineMain.roughnessMap,
-  });
-  const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
-  surfaceMesh.castShadow = true;
-  surfaceMesh.receiveShadow = true;
-  surfaceMesh.userData = { kind: 'frontier-surface', tvtHeroSubject: true };
-  scene.add(surfaceMesh);
+  interface PrebakedTopologySnapshot {
+    readonly surfPos: Float32Array;
+    readonly surfNorm: Float32Array;
+    readonly surfSharpe: Float32Array;
+    readonly surfStress: Float32Array;
+    readonly skirtPos: Float32Array;
+    readonly skirtNorm: Float32Array;
+    readonly skirtSharpe: Float32Array;
+    readonly skirtStress: Float32Array;
+    readonly cutPos: Float32Array;
+    readonly cutNorm: Float32Array;
+    readonly ridgeGeo: THREE.TubeGeometry;
+  }
 
-  // Solid 4-sided perimeter relief skirt
-  const skirtVerts = (HERO_GRID_SIZE - 1) * 4 * 6;
-  const skirtPos = new Float32Array(skirtVerts * 3);
-  const skirtSharpe = new Float32Array(skirtVerts);
-  const skirtStress = new Float32Array(skirtVerts);
-  buildSkirtVertices(
-    currentPos,
-    currentSharpe,
-    currentStress,
-    HERO_GRID_SIZE,
-    BASE_Y + 0.02,
-    skirtPos,
-    skirtSharpe,
-    skirtStress,
-  );
-  const skirtGeo = new THREE.BufferGeometry();
-  const skirtPosAttr = new THREE.BufferAttribute(skirtPos, 3);
-  const skirtSharpeAttr = new THREE.BufferAttribute(skirtSharpe, 1);
-  const skirtStressAttr = new THREE.BufferAttribute(skirtStress, 1);
-  skirtGeo.setAttribute('position', skirtPosAttr);
-  skirtGeo.setAttribute('aSharpe', skirtSharpeAttr);
-  skirtGeo.setAttribute('aStress', skirtStressAttr);
-  skirtGeo.computeVertexNormals();
-  const skirtMesh = new THREE.Mesh(skirtGeo, surfaceMat);
-  skirtMesh.userData.tvtHeroSubject = true;
-  scene.add(skirtMesh);
-
-  // Internal Geological Sharpe Cutaway Strata Wall + Always-Active Tangency Crown Ring (CutawayStrataGLSL)
-  const cutawayMat = createCutawayStrataMaterial();
-  const CUTAWAY_Z = 0.22;
-  const cutCols = 64;
-  const cutRows = 18;
-  const cutGeo = new THREE.PlaneGeometry(HERO_WORLD_W, 2.4, cutCols - 1, cutRows - 1);
-  const cutPosAttr = cutGeo.getAttribute('position') as THREE.BufferAttribute;
-  const syncCutawayWallGeometry = (isRateShock: boolean) => {
-    const retAtSlice = worldXZToSigmaReturn(0, CUTAWAY_Z).returnPct;
-    for (let r = 0; r < cutRows; r += 1) {
-      const rowFrac = 1 - r / (cutRows - 1);
-      for (let c = 0; c < cutCols; c += 1) {
-        const u = c / (cutCols - 1);
-        const sig = HERO_SIGMA_MIN + u * (HERO_SIGMA_MAX - HERO_SIGMA_MIN);
-        const topY = evaluateMonolithVertex(sig, retAtSlice, isRateShock).height;
-        const y = (BASE_Y + 0.02) + rowFrac * (topY - (BASE_Y + 0.02));
-        const idx = r * cutCols + c;
-        cutPosAttr.setXYZ(idx, (u - 0.5) * HERO_WORLD_W, y, CUTAWAY_Z - 0.005);
-      }
-    }
-    cutPosAttr.needsUpdate = true;
-    cutGeo.computeVertexNormals();
-  };
-  syncCutawayWallGeometry(initRateShock);
-  const cutawayWallMesh = new THREE.Mesh(cutGeo, cutawayMat);
-  cutawayWallMesh.visible = initialState.stageMode === 'cutaway';
-  cutawayWallMesh.userData.tvtHeroSubject = true;
-  scene.add(cutawayWallMesh);
-
-  // Tangency Crown Ring using CutawayStrataGLSL (always visible so all 5 custom GLSL shaders stay active!)
-  const crownRingGeo = new THREE.TorusGeometry(0.44, 0.026, 12, 48);
-  crownRingGeo.rotateX(Math.PI / 2);
-  const crownRingMesh = new THREE.Mesh(crownRingGeo, cutawayMat);
-  crownRingMesh.userData.tvtHeroSubject = true;
-  scene.add(crownRingMesh);
-
-  // Golden Pareto Efficient-Frontier Ridge Spine Tube
   const computeRidgePoints = (isRateShock: boolean): THREE.Vector3[] => {
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i < 44; i += 1) {
@@ -667,10 +575,158 @@ export function buildZenithHeroScene(
     }
     return pts;
   };
-  const ridgeMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(computeRidgePoints(initRateShock)), 80, 0.048, 12, false),
-    bezelMat,
-  );
+
+  const bakeTopologySnapshot = (isRateShock: boolean): PrebakedTopologySnapshot => {
+    const sPos = new Float32Array(vertCount * 3);
+    const sSharpe = new Float32Array(vertCount);
+    const sStress = new Float32Array(vertCount);
+    for (let iz = 0; iz < gridN; iz += 1) {
+      const v = iz / (gridN - 1);
+      const ret = HERO_RETURN_MIN + v * (HERO_RETURN_MAX - HERO_RETURN_MIN);
+      for (let ix = 0; ix < gridN; ix += 1) {
+        const u = ix / (gridN - 1);
+        const sig = HERO_SIGMA_MIN + u * (HERO_SIGMA_MAX - HERO_SIGMA_MIN);
+        const xz = sigmaReturnToWorldXZ(sig, ret);
+        const ev = evaluateMonolithVertex(sig, ret, isRateShock);
+        const idx = iz * gridN + ix;
+        sPos[idx * 3] = xz.x;
+        sPos[idx * 3 + 1] = ev.height;
+        sPos[idx * 3 + 2] = xz.z;
+        sSharpe[idx] = ev.sharpeNorm;
+        sStress[idx] = ev.stress;
+      }
+    }
+    const tmpSurfGeo = new THREE.BufferGeometry();
+    tmpSurfGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    tmpSurfGeo.setIndex(surfIndices);
+    tmpSurfGeo.computeVertexNormals();
+    const sNorm = new Float32Array((tmpSurfGeo.getAttribute('normal') as THREE.BufferAttribute).array);
+    tmpSurfGeo.dispose();
+
+    const skPos = new Float32Array(skirtVerts * 3);
+    const skSharpe = new Float32Array(skirtVerts);
+    const skStress = new Float32Array(skirtVerts);
+    buildSkirtVertices(sPos, sSharpe, sStress, gridN, BASE_Y + 0.02, skPos, skSharpe, skStress);
+    const tmpSkirtGeo = new THREE.BufferGeometry();
+    tmpSkirtGeo.setAttribute('position', new THREE.BufferAttribute(skPos, 3));
+    tmpSkirtGeo.computeVertexNormals();
+    const skNorm = new Float32Array((tmpSkirtGeo.getAttribute('normal') as THREE.BufferAttribute).array);
+    tmpSkirtGeo.dispose();
+
+    const tmpCutGeo = new THREE.PlaneGeometry(HERO_WORLD_W, 2.4, cutCols - 1, cutRows - 1);
+    const tmpCutPos = tmpCutGeo.getAttribute('position') as THREE.BufferAttribute;
+    const retAtSlice = worldXZToSigmaReturn(0, CUTAWAY_Z).returnPct;
+    for (let r = 0; r < cutRows; r += 1) {
+      const rowFrac = 1 - r / (cutRows - 1);
+      for (let c = 0; c < cutCols; c += 1) {
+        const u = c / (cutCols - 1);
+        const sig = HERO_SIGMA_MIN + u * (HERO_SIGMA_MAX - HERO_SIGMA_MIN);
+        const topY = evaluateMonolithVertex(sig, retAtSlice, isRateShock).height;
+        const y = BASE_Y + 0.02 + rowFrac * (topY - (BASE_Y + 0.02));
+        const idx = r * cutCols + c;
+        tmpCutPos.setXYZ(idx, (u - 0.5) * HERO_WORLD_W, y, CUTAWAY_Z - 0.005);
+      }
+    }
+    tmpCutGeo.computeVertexNormals();
+    const cPos = new Float32Array(tmpCutPos.array);
+    const cNorm = new Float32Array((tmpCutGeo.getAttribute('normal') as THREE.BufferAttribute).array);
+    tmpCutGeo.dispose();
+
+    const rGeo = registry.track(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(computeRidgePoints(isRateShock)), 64, 0.048, 10, false),
+    );
+    rGeo.computeBoundingSphere();
+
+    return {
+      surfPos: sPos,
+      surfNorm: sNorm,
+      surfSharpe: sSharpe,
+      surfStress: sStress,
+      skirtPos: skPos,
+      skirtNorm: skNorm,
+      skirtSharpe: skSharpe,
+      skirtStress: skStress,
+      cutPos: cPos,
+      cutNorm: cNorm,
+      ridgeGeo: rGeo,
+    };
+  };
+
+  const calmSnap = bakeTopologySnapshot(false);
+  const shockSnap = bakeTopologySnapshot(true);
+  const initRateShock = initialState.macroPreset === 'rate-shock-2022';
+  const activeSnap = initRateShock ? shockSnap : calmSnap;
+
+  const currentPos = new Float32Array(activeSnap.surfPos);
+  const currentNorm = new Float32Array(activeSnap.surfNorm);
+  const currentSharpe = new Float32Array(activeSnap.surfSharpe);
+  const currentStress = new Float32Array(activeSnap.surfStress);
+
+  const surfaceGeo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(currentPos, 3);
+  const normAttr = new THREE.BufferAttribute(currentNorm, 3);
+  const sharpeAttr = new THREE.BufferAttribute(currentSharpe, 1);
+  const stressAttr = new THREE.BufferAttribute(currentStress, 1);
+  surfaceGeo.setAttribute('position', posAttr);
+  surfaceGeo.setAttribute('normal', normAttr);
+  surfaceGeo.setAttribute('aSharpe', sharpeAttr);
+  surfaceGeo.setAttribute('aStress', stressAttr);
+  surfaceGeo.setIndex(surfIndices);
+  surfaceGeo.computeBoundingSphere();
+
+  const surfaceMat = createMarkowitzSurfaceMaterial({
+    normalMap: travertineMain.normalMap,
+    roughnessMap: travertineMain.roughnessMap,
+  });
+  const surfaceMesh = new THREE.Mesh(surfaceGeo, surfaceMat);
+  surfaceMesh.castShadow = true;
+  surfaceMesh.receiveShadow = true;
+  surfaceMesh.userData = { kind: 'frontier-surface', tvtHeroSubject: true };
+  scene.add(surfaceMesh);
+
+  // Solid 4-sided perimeter relief skirt
+  const skirtPos = new Float32Array(activeSnap.skirtPos);
+  const skirtNorm = new Float32Array(activeSnap.skirtNorm);
+  const skirtSharpe = new Float32Array(activeSnap.skirtSharpe);
+  const skirtStress = new Float32Array(activeSnap.skirtStress);
+  const skirtGeo = new THREE.BufferGeometry();
+  const skirtPosAttr = new THREE.BufferAttribute(skirtPos, 3);
+  const skirtNormAttr = new THREE.BufferAttribute(skirtNorm, 3);
+  const skirtSharpeAttr = new THREE.BufferAttribute(skirtSharpe, 1);
+  const skirtStressAttr = new THREE.BufferAttribute(skirtStress, 1);
+  skirtGeo.setAttribute('position', skirtPosAttr);
+  skirtGeo.setAttribute('normal', skirtNormAttr);
+  skirtGeo.setAttribute('aSharpe', skirtSharpeAttr);
+  skirtGeo.setAttribute('aStress', skirtStressAttr);
+  skirtGeo.computeBoundingSphere();
+  const skirtMesh = new THREE.Mesh(skirtGeo, surfaceMat);
+  skirtMesh.userData.tvtHeroSubject = true;
+  scene.add(skirtMesh);
+
+  // Internal Geological Sharpe Cutaway Strata Wall + Always-Active Tangency Crown Ring (CutawayStrataGLSL)
+  const cutawayMat = createCutawayStrataMaterial();
+  const cutGeo = new THREE.PlaneGeometry(HERO_WORLD_W, 2.4, cutCols - 1, cutRows - 1);
+  const cutPosAttr = cutGeo.getAttribute('position') as THREE.BufferAttribute;
+  const cutNormAttr = cutGeo.getAttribute('normal') as THREE.BufferAttribute;
+  (cutPosAttr.array as Float32Array).set(activeSnap.cutPos);
+  (cutNormAttr.array as Float32Array).set(activeSnap.cutNorm);
+  cutPosAttr.needsUpdate = true;
+  cutNormAttr.needsUpdate = true;
+  cutGeo.computeBoundingSphere();
+  const cutawayWallMesh = new THREE.Mesh(cutGeo, cutawayMat);
+  cutawayWallMesh.visible = initialState.stageMode === 'cutaway';
+  cutawayWallMesh.userData.tvtHeroSubject = true;
+  scene.add(cutawayWallMesh);
+
+  // Tangency Crown Ring using CutawayStrataGLSL (always visible so all 5 custom GLSL shaders stay active!)
+  const crownRingGeo = new THREE.TorusGeometry(0.44, 0.026, 12, 48);
+  crownRingGeo.rotateX(Math.PI / 2);
+  const crownRingMesh = new THREE.Mesh(crownRingGeo, cutawayMat);
+  crownRingMesh.userData.tvtHeroSubject = true;
+  scene.add(crownRingMesh);
+
+  // Golden Pareto Efficient-Frontier Ridge Spine Tube (swaps pre-baked geometry in 0ms!)
+  const ridgeMesh = new THREE.Mesh(activeSnap.ridgeGeo, bezelMat);
   ridgeMesh.castShadow = true;
   ridgeMesh.userData.tvtHeroSubject = true;
   scene.add(ridgeMesh);
@@ -819,30 +875,35 @@ export function buildZenithHeroScene(
   covGeo.getAttribute('aArcT').needsUpdate = true;
   covGeo.getAttribute('aFlowSign').needsUpdate = true;
 
-  // 5 Rebalance Buy/Sell Golden Impulse Arcs connecting Client Cursor <-> Each Asset Orb
-  const impulseTubes: Array<{ assetId: AssetClassId; mesh: THREE.Mesh; flowSign: number }> =
-    ASSET_IDS.map((assetId) => {
-      const dummyCurve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(0, 0.5, 0),
-        new THREE.Vector3(0.5, 1.5, 0.5),
-        new THREE.Vector3(1, 0.8, 1),
-      );
-      const tGeo = new THREE.TubeGeometry(dummyCurve, 24, 0.022, 6, false);
-      const count = tGeo.getAttribute('position').count;
-      const aT = new Float32Array(count);
-      const aF = new Float32Array(count);
-      const uvA = tGeo.getAttribute('uv');
-      for (let k = 0; k < count; k += 1) {
-        aT[k] = uvA ? uvA.getX(k) : k / count;
-        aF[k] = 1.0;
-      }
-      tGeo.setAttribute('aArcT', new THREE.BufferAttribute(aT, 1));
-      tGeo.setAttribute('aFlowSign', new THREE.BufferAttribute(aF, 1));
-      const mesh = new THREE.Mesh(tGeo, covMat);
-      mesh.visible = true;
-      scene.add(mesh);
-      return { assetId, mesh, flowSign: 1 };
-    });
+  // 5 Rebalance Buy/Sell Golden Impulse Arcs (GPU matrix transform on unit arch -> 0 per-frame allocations!)
+  const impulseTubes: Array<{
+    assetId: AssetClassId;
+    mesh: THREE.Mesh;
+    flowAttr: THREE.BufferAttribute;
+    flowSign: number;
+  }> = ASSET_IDS.map((assetId) => {
+    const unitArchCurve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 1.0, 0.5),
+      new THREE.Vector3(0, 0, 1.0),
+    );
+    const tGeo = registry.track(new THREE.TubeGeometry(unitArchCurve, 20, 0.020, 6, false));
+    const count = tGeo.getAttribute('position').count;
+    const aT = new Float32Array(count);
+    const aF = new Float32Array(count);
+    const uvA = tGeo.getAttribute('uv');
+    for (let k = 0; k < count; k += 1) {
+      aT[k] = uvA ? uvA.getX(k) : k / count;
+      aF[k] = 1.0;
+    }
+    tGeo.setAttribute('aArcT', new THREE.BufferAttribute(aT, 1));
+    const flowAttr = new THREE.BufferAttribute(aF, 1);
+    tGeo.setAttribute('aFlowSign', flowAttr);
+    const mesh = new THREE.Mesh(tGeo, covMat);
+    mesh.visible = true;
+    scene.add(mesh);
+    return { assetId, mesh, flowAttr, flowSign: 1 };
+  });
 
   // -------------------------------------------------------------------------
   // 5. Optimal Tangency Beacon & Client Portfolio Active Gimbal Cursor
@@ -1173,25 +1234,10 @@ export function buildZenithHeroScene(
     impulseTubes.forEach((entry) => {
       const rig = orbById.get(entry.assetId);
       if (!rig) return;
-      const mid = new THREE.Vector3(
-        (currentCursorPos.x + rig.currentPos.x) * 0.5,
-        Math.max(currentCursorPos.y, rig.currentPos.y) + 0.55,
-        (currentCursorPos.z + rig.currentPos.z) * 0.5,
-      );
-      const curve = new THREE.QuadraticBezierCurve3(currentCursorPos, mid, rig.currentPos);
-      const nextGeo = new THREE.TubeGeometry(curve, 22, 0.020, 6, false);
-      const count = nextGeo.getAttribute('position').count;
-      const aT = new Float32Array(count);
-      const aF = new Float32Array(count);
-      const uvA = nextGeo.getAttribute('uv');
-      for (let k = 0; k < count; k += 1) {
-        aT[k] = uvA ? uvA.getX(k) : k / count;
-        aF[k] = entry.flowSign;
-      }
-      nextGeo.setAttribute('aArcT', new THREE.BufferAttribute(aT, 1));
-      nextGeo.setAttribute('aFlowSign', new THREE.BufferAttribute(aF, 1));
-      entry.mesh.geometry.dispose();
-      entry.mesh.geometry = nextGeo;
+      const dist = Math.max(0.06, currentCursorPos.distanceTo(rig.currentPos));
+      entry.mesh.position.copy(currentCursorPos);
+      entry.mesh.lookAt(rig.currentPos);
+      entry.mesh.scale.set(1, 0.55, dist);
     });
   };
 
@@ -1200,15 +1246,12 @@ export function buildZenithHeroScene(
     const isCutaway = state.stageMode === 'cutaway';
     activeSelectedOrb = state.selectedAssetId;
 
-    // Dirty-checked lighting & PMREM environment transition (Rule 10)
+    // Dirty-checked lighting & pre-cached PMREM environment transition (0ms swap!)
     if (state.lightingPreset !== appliedLighting) {
       appliedLighting = state.lightingPreset;
       const isNight = state.lightingPreset === 'night';
-      if (isNight && !nightPmrem) {
-        nightPmrem = new ObsidianLabPMREM(renderer);
-      }
-      scene.background = new THREE.Color(isNight ? '#080D0C' : '#F6F4EE');
-      scene.environment = isNight && nightPmrem ? nightPmrem.texture : daylightPmrem.texture;
+      (scene.background as THREE.Color).set(isNight ? '#080D0C' : '#F6F4EE');
+      scene.environment = isNight ? nightPmrem.texture : daylightPmrem.texture;
       scene.environmentIntensity = isNight ? 0.95 : 0.85;
       renderer.toneMappingExposure = isNight ? 1.08 : 1.02;
 
@@ -1229,38 +1272,31 @@ export function buildZenithHeroScene(
 
     if (isRateShock !== appliedRateShock) {
       appliedRateShock = isRateShock;
-      computeTargetSurfaceArrays(isRateShock);
-      currentPos.set(targetPos);
-      currentSharpe.set(targetSharpe);
-      currentStress.set(targetStress);
+      const snap = isRateShock ? shockSnap : calmSnap;
+      currentPos.set(snap.surfPos);
+      currentNorm.set(snap.surfNorm);
+      currentSharpe.set(snap.surfSharpe);
+      currentStress.set(snap.surfStress);
       posAttr.needsUpdate = true;
+      normAttr.needsUpdate = true;
       sharpeAttr.needsUpdate = true;
       stressAttr.needsUpdate = true;
-      surfaceGeo.computeVertexNormals();
-      buildSkirtVertices(
-        currentPos,
-        currentSharpe,
-        currentStress,
-        HERO_GRID_SIZE,
-        BASE_Y + 0.02,
-        skirtPos,
-        skirtSharpe,
-        skirtStress,
-      );
+
+      skirtPos.set(snap.skirtPos);
+      skirtNorm.set(snap.skirtNorm);
+      skirtSharpe.set(snap.skirtSharpe);
+      skirtStress.set(snap.skirtStress);
       skirtPosAttr.needsUpdate = true;
+      skirtNormAttr.needsUpdate = true;
       skirtSharpeAttr.needsUpdate = true;
       skirtStressAttr.needsUpdate = true;
-      skirtGeo.computeVertexNormals();
-      syncCutawayWallGeometry(isRateShock);
-      const nextRidge = new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3(computeRidgePoints(isRateShock)),
-        80,
-        0.048,
-        12,
-        false,
-      );
-      ridgeMesh.geometry.dispose();
-      ridgeMesh.geometry = nextRidge;
+
+      (cutPosAttr.array as Float32Array).set(snap.cutPos);
+      (cutNormAttr.array as Float32Array).set(snap.cutNorm);
+      cutPosAttr.needsUpdate = true;
+      cutNormAttr.needsUpdate = true;
+
+      ridgeMesh.geometry = snap.ridgeGeo;
     }
 
     surfaceMat.uniforms.uCutawayActive.value = isCutaway ? 1.0 : 0.0;
@@ -1305,12 +1341,17 @@ export function buildZenithHeroScene(
     const cY = evaluateMonolithVertex(state.volatilityPct, state.expectedReturnPct, isRateShock).height;
     targetCursorPos.set(cXZ.x, cY + 0.34, cXZ.z);
 
-    // Sync Rebalance Impulse Arcs polarity
+    // Sync Rebalance Impulse Arcs polarity (mutate buffer in-place only on polarity change!)
     impulseStrength = state.rebalanceActive ? 1.0 : 0.24;
     covMat.uniforms.uRebalanceImpulse.value = impulseStrength;
     impulseTubes.forEach((entry) => {
       const dVnd = state.rebalanceDeltasVnd[entry.assetId] ?? 0;
-      entry.flowSign = dVnd > 0 ? 1.0 : dVnd < 0 ? -1.0 : 0.0;
+      const nextSign = dVnd > 0 ? 1.0 : dVnd < 0 ? -1.0 : 0.0;
+      if (entry.flowSign !== nextSign) {
+        entry.flowSign = nextSign;
+        (entry.flowAttr.array as Float32Array).fill(nextSign);
+        entry.flowAttr.needsUpdate = true;
+      }
       entry.mesh.visible = state.rebalanceActive ? Math.abs(dVnd) > 0 : true;
     });
 
@@ -1318,7 +1359,7 @@ export function buildZenithHeroScene(
     applyModeFraming(state.stageMode);
 
     return {
-      shadowKey: `${state.lightingPreset}|${isCutaway ? 'cut' : 'full'}|${isRateShock ? 'shock' : 'calm'}`,
+      shadowKey: 'zurich-static-keylight',
     };
   };
 
@@ -1474,7 +1515,11 @@ export function buildZenithHeroScene(
   // Pre-compile all custom GLSL shaders (including CutawayStrataGLSL) upfront during warmup
   const prevCutawayVis = cutawayWallMesh.visible;
   cutawayWallMesh.visible = true;
-  renderer.compile(scene, camera);
+  try {
+    renderer.compile(scene, camera);
+  } catch {
+    // Ignore headless prewarm warnings
+  }
   cutawayWallMesh.visible = prevCutawayVis;
 
   return {
@@ -1506,6 +1551,9 @@ export function buildZenithHeroScene(
     setHoveredOrb(assetId) {
       hoveredOrbId = assetId;
     },
+    applyHoveredOrb(assetId) {
+      hoveredOrbId = assetId;
+    },
     triggerRebalancePulse() {
       pulseAgeSec = 0;
       impulseStrength = 1.0;
@@ -1531,7 +1579,7 @@ export function buildZenithHeroScene(
     }),
     disposePmrems() {
       daylightPmrem.dispose();
-      nightPmrem?.dispose();
+      nightPmrem.dispose();
     },
   };
 }

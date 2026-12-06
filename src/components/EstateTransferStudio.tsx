@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { memo, useState, type MouseEvent } from 'react';
 import type {
   Currency,
   EstateHeirCount,
@@ -49,7 +49,7 @@ function liquidityGradeStyle(grade: EstateLiquidityGrade): string {
   }
 }
 
-export default function EstateTransferStudio({
+function EstateTransferStudioInner({
   locale,
   currency,
   input,
@@ -1246,3 +1246,6 @@ export default function EstateTransferStudio({
     </section>
   );
 }
+
+const EstateTransferStudio = memo(EstateTransferStudioInner);
+export default EstateTransferStudio;

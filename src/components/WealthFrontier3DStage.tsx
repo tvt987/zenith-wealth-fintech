@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type {
   AssetClassId,
@@ -144,7 +144,7 @@ function capCashAndNormalize(
   return next;
 }
 
-export default function WealthFrontier3DStage({
+function WealthFrontier3DStageInner({
   locale,
   currency,
   theme,
@@ -327,6 +327,15 @@ export default function WealthFrontier3DStage({
     let stageW = Math.max(320, container.clientWidth);
     let stageH = Math.max(320, container.clientHeight);
 
+    let cachedRect = { left: 0, top: 0, width: stageW, height: stageH };
+    const refreshCachedRect = () => {
+      if (!runtimeRef.current) return;
+      const r = runtimeRef.current.renderer.domElement.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        cachedRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+    };
+
     try {
       const dummyScene = new THREE.Scene();
       const dummyCam = new THREE.PerspectiveCamera(35, stageW / stageH, 0.1, 110);
@@ -340,6 +349,8 @@ export default function WealthFrontier3DStage({
         onResize(w, h) {
           stageW = w;
           stageH = h;
+          const r = container.getBoundingClientRect();
+          cachedRect = { left: r.left, top: r.top, width: w, height: h };
         },
       });
 
@@ -354,13 +365,65 @@ export default function WealthFrontier3DStage({
     sceneHandleRef.current = sceneHandle;
 
     const canvas = rt.renderer.domElement;
+    refreshCachedRect();
     const pointerNdc = new THREE.Vector2();
+    const hoverPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.08);
+    const hoverPlaneHit = new THREE.Vector3();
     const drag = { active: false, moved: 0, lastX: 0, lastY: 0 };
+    let lastHoverMs = 0;
+    let lastHoverOrbKey: AssetClassId | null = null;
+    let lastCursorStyle = 'grab';
 
-    const updateNdc = (clientX: number, clientY: number) => {
-      const r = canvas.getBoundingClientRect();
-      pointerNdc.x = ((clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
-      pointerNdc.y = -((clientY - r.top) / Math.max(1, r.height)) * 2 + 1;
+    const updateNdc = (clientX: number, clientY: number): boolean => {
+      if (cachedRect.width <= 0 || cachedRect.height <= 0) {
+        refreshCachedRect();
+      }
+      if (cachedRect.width <= 0 || cachedRect.height <= 0) return false;
+      pointerNdc.x = ((clientX - cachedRect.left) / cachedRect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - cachedRect.top) / cachedRect.height) * 2 + 1;
+      return true;
+    };
+
+    const probeHoverRaycast = (clientX: number, clientY: number) => {
+      if (!updateNdc(clientX, clientY)) return;
+      rt.scratch.raycaster.setFromCamera(pointerNdc, sceneHandle.camera);
+      const orbHits = rt.scratch.raycaster.intersectObjects(sceneHandle.pickableOrbs, false);
+      let nextOrb: AssetClassId | null = null;
+      let nextCursor = 'grab';
+      if (orbHits.length > 0) {
+        nextOrb = (orbHits[0].object.userData?.assetId as AssetClassId | undefined) ?? null;
+        nextCursor = 'pointer';
+      } else if (rt.scratch.raycaster.ray.intersectPlane(hoverPlane, hoverPlaneHit)) {
+        if (Math.abs(hoverPlaneHit.x) <= 4.9 && Math.abs(hoverPlaneHit.z) <= 3.9) {
+          nextCursor = 'pointer';
+        }
+      }
+      if (lastHoverOrbKey !== nextOrb) {
+        lastHoverOrbKey = nextOrb;
+        sceneHandle.applyHoveredOrb(nextOrb);
+      }
+      if (lastCursorStyle !== nextCursor) {
+        lastCursorStyle = nextCursor;
+        canvas.style.cursor = nextCursor;
+      }
+    };
+
+    const dispatchClickRaycast = (clientX: number, clientY: number) => {
+      if (!updateNdc(clientX, clientY)) return;
+      rt.scratch.raycaster.setFromCamera(pointerNdc, sceneHandle.camera);
+      const orbHits = rt.scratch.raycaster.intersectObjects(sceneHandle.pickableOrbs, false);
+      if (orbHits.length > 0) {
+        const id = orbHits[0].object.userData?.assetId as AssetClassId | undefined;
+        if (id) {
+          onOrbClickRef.current(id, true);
+          return;
+        }
+      }
+      const surfHits = rt.scratch.raycaster.intersectObject(sceneHandle.surfaceMesh, false);
+      if (surfHits.length > 0) {
+        const pt = surfHits[0].point;
+        onSurfaceClickRef.current(pt.x, pt.z);
+      }
     };
 
     const onPointerDown = (e: PointerEvent) => {
@@ -378,49 +441,41 @@ export default function WealthFrontier3DStage({
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
         sceneHandle.nudgeOrbit(-dx * 0.006, -dy * 0.0046);
-        canvas.style.cursor = 'grabbing';
+        if (lastCursorStyle !== 'grabbing') {
+          lastCursorStyle = 'grabbing';
+          canvas.style.cursor = 'grabbing';
+        }
         return;
       }
-      updateNdc(e.clientX, e.clientY);
-      rt.scratch.raycaster.setFromCamera(pointerNdc, sceneHandle.camera);
-      const orbHits = rt.scratch.raycaster.intersectObjects(sceneHandle.pickableOrbs, false);
-      if (orbHits.length > 0) {
-        const id = (orbHits[0].object.userData?.assetId as AssetClassId | undefined) ?? null;
-        sceneHandle.setHoveredOrb(id);
-        canvas.style.cursor = 'pointer';
-      } else {
-        sceneHandle.setHoveredOrb(null);
-        const surfHits = rt.scratch.raycaster.intersectObject(sceneHandle.surfaceMesh, false);
-        canvas.style.cursor = surfHits.length > 0 ? 'pointer' : 'grab';
+      const now = performance.now();
+      if (now - lastHoverMs < 50) return;
+      lastHoverMs = now;
+      if (
+        e.clientX < cachedRect.left ||
+        e.clientX > cachedRect.left + cachedRect.width ||
+        e.clientY < cachedRect.top ||
+        e.clientY > cachedRect.top + cachedRect.height
+      ) {
+        return;
       }
+      probeHoverRaycast(e.clientX, e.clientY);
     };
 
     const onPointerUp = (e: PointerEvent) => {
       const wasClick = drag.active && drag.moved < 7;
       drag.active = false;
-      canvas.style.cursor = 'grab';
+      lastCursorStyle = lastHoverOrbKey ? 'pointer' : 'grab';
+      canvas.style.cursor = lastCursorStyle;
       if (!wasClick) return;
-
-      updateNdc(e.clientX, e.clientY);
-      rt.scratch.raycaster.setFromCamera(pointerNdc, sceneHandle.camera);
-      const orbHits = rt.scratch.raycaster.intersectObjects(sceneHandle.pickableOrbs, false);
-      if (orbHits.length > 0) {
-        const id = orbHits[0].object.userData?.assetId as AssetClassId | undefined;
-        if (id) {
-          onOrbClickRef.current(id, true);
-          return;
-        }
-      }
-      const surfHits = rt.scratch.raycaster.intersectObject(sceneHandle.surfaceMesh, false);
-      if (surfHits.length > 0) {
-        const pt = surfHits[0].point;
-        onSurfaceClickRef.current(pt.x, pt.z);
-      }
+      dispatchClickRaycast(e.clientX, e.clientY);
     };
 
     const onPointerLeave = () => {
       drag.active = false;
-      sceneHandle.setHoveredOrb(null);
+      if (lastHoverOrbKey !== null) {
+        lastHoverOrbKey = null;
+        sceneHandle.applyHoveredOrb(null);
+      }
     };
 
     // Rule 12 Strict Modifier-Only Wheel Zoom: bare wheel NEVER calls preventDefault()!
@@ -432,10 +487,11 @@ export default function WealthFrontier3DStage({
     };
 
     canvas.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
     canvas.addEventListener('pointerleave', onPointerLeave);
     canvas.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('scroll', refreshCachedRect, { passive: true });
 
     const projectPoint2D = (
       worldPos: THREE.Vector3,
@@ -549,6 +605,7 @@ export default function WealthFrontier3DStage({
       window.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('scroll', refreshCachedRect);
       sceneHandle.disposePmrems();
       rt.dispose();
       runtimeRef.current = null;
@@ -585,46 +642,54 @@ export default function WealthFrontier3DStage({
 
   const handleRiskDialSlide = (dial: number) => {
     setRiskDialPct(dial);
-    const targetReturnDec = (5.4 + (dial / 100) * 9.8) / 100;
-    const solved = solveFistaConstrainedSimplex({
-      targetReturnDecimal: targetReturnDec,
-      maxCashWeight: maxCashCapPct / 100,
+    startTransition(() => {
+      const targetReturnDec = (5.4 + (dial / 100) * 9.8) / 100;
+      const solved = solveFistaConstrainedSimplex({
+        targetReturnDecimal: targetReturnDec,
+        maxCashWeight: maxCashCapPct / 100,
+      });
+      const raw: WeightMap = {
+        'equity-etf': Math.round(solved.weights['equity-etf'] * 100),
+        'tech-ai': Math.round(solved.weights['tech-ai'] * 100),
+        'vn-bonds': Math.round(solved.weights['vn-bonds'] * 100),
+        'gold-commodities': Math.round(solved.weights['gold-commodities'] * 100),
+        'cash-reserve': Math.round(solved.weights['cash-reserve'] * 100),
+      };
+      const next =
+        pinnedAssetId !== null
+          ? capCashAndNormalize(raw, maxCashCapPct, pinnedAssetId, targetWeights[pinnedAssetId])
+          : capCashAndNormalize(raw, maxCashCapPct);
+      onChangeWeights(next);
     });
-    const raw: WeightMap = {
-      'equity-etf': Math.round(solved.weights['equity-etf'] * 100),
-      'tech-ai': Math.round(solved.weights['tech-ai'] * 100),
-      'vn-bonds': Math.round(solved.weights['vn-bonds'] * 100),
-      'gold-commodities': Math.round(solved.weights['gold-commodities'] * 100),
-      'cash-reserve': Math.round(solved.weights['cash-reserve'] * 100),
-    };
-    const next =
-      pinnedAssetId !== null
-        ? capCashAndNormalize(raw, maxCashCapPct, pinnedAssetId, targetWeights[pinnedAssetId])
-        : capCashAndNormalize(raw, maxCashCapPct);
-    onChangeWeights(next);
   };
 
   const handleCashCapSlide = (capPct: number) => {
-    onChangeMaxCashCapPct(capPct);
-    if (targetWeights['cash-reserve'] > capPct) {
-      onChangeWeights(normalizeWeights(targetWeights, 'cash-reserve', capPct));
-    }
+    startTransition(() => {
+      onChangeMaxCashCapPct(capPct);
+      if (targetWeights['cash-reserve'] > capPct) {
+        onChangeWeights(normalizeWeights(targetWeights, 'cash-reserve', capPct));
+      }
+    });
   };
 
   const handleActiveSleeveTilt = (weightPct: number) => {
-    const effectiveWeight =
-      selectedAssetId === 'cash-reserve' ? Math.min(maxCashCapPct, weightPct) : weightPct;
-    const next = capCashAndNormalize(targetWeights, maxCashCapPct, selectedAssetId, effectiveWeight);
-    onChangeWeights(next);
+    startTransition(() => {
+      const effectiveWeight =
+        selectedAssetId === 'cash-reserve' ? Math.min(maxCashCapPct, weightPct) : weightPct;
+      const next = capCashAndNormalize(targetWeights, maxCashCapPct, selectedAssetId, effectiveWeight);
+      onChangeWeights(next);
+    });
   };
 
   const handlePresetClick = (spec: (typeof MACRO_PRESET_SPECS)[number]) => {
-    onChangeMacroPreset(spec.id);
-    const next =
-      pinnedAssetId !== null
-        ? capCashAndNormalize(spec.weights, maxCashCapPct, pinnedAssetId, targetWeights[pinnedAssetId])
-        : capCashAndNormalize(spec.weights, maxCashCapPct);
-    onChangeWeights(next, isVi ? spec.vi : spec.en);
+    startTransition(() => {
+      onChangeMacroPreset(spec.id);
+      const next =
+        pinnedAssetId !== null
+          ? capCashAndNormalize(spec.weights, maxCashCapPct, pinnedAssetId, targetWeights[pinnedAssetId])
+          : capCashAndNormalize(spec.weights, maxCashCapPct);
+      onChangeWeights(next, isVi ? spec.vi : spec.en);
+    });
   };
 
   const handleTriggerRebalance = () => {
@@ -1212,3 +1277,6 @@ export default function WealthFrontier3DStage({
     </section>
   );
 }
+
+const WealthFrontier3DStage = memo(WealthFrontier3DStageInner);
+export default WealthFrontier3DStage;

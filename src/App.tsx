@@ -1,4 +1,14 @@
-import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import type { ZenithDeepTabId } from './components/WorkbenchDeepSuite';
 import type {
   AdvisoryTier,
   AssetClassId,
@@ -95,6 +105,8 @@ export default function App() {
   }));
 
   const [workbenchUnlocked, setWorkbenchUnlocked] = useState<boolean>(false);
+  const [requestedDeepTab, setRequestedDeepTab] = useState<ZenithDeepTabId>('mandate-brief');
+  const [requestSeq, setRequestSeq] = useState<number>(0);
   const [savedPlans, setSavedPlans] = useState<SavedWealthPlan[]>(() => loadSavedPlans());
   const [plansDrawerOpen, setPlansDrawerOpen] = useState(false);
   const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
@@ -123,7 +135,15 @@ export default function App() {
     persistSavedPlans(savedPlans);
   }, [savedPlans]);
 
-  // Wave 14 Anti-Lag: idle prefetch AFTER T=0 paint + 280ms post-scroll settle mount via startTransition
+  useEffect(() => {
+    const anyModalOpen =
+      shortcutHelpOpen || plansDrawerOpen || blueprintModalOpen || Boolean(selectedTier);
+    window.dispatchEvent(
+      new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: anyModalOpen } }),
+    );
+  }, [shortcutHelpOpen, plansDrawerOpen, blueprintModalOpen, selectedTier]);
+
+  // Wave 15 Anti-Lag: post-scroll 280ms settle mount via startTransition (never mid-wheel-burst!)
   useEffect(() => {
     if (workbenchUnlocked) return;
     let settleTimer = 0;
@@ -132,8 +152,8 @@ export default function App() {
       const run = () => { void import('./components/WorkbenchDeepSuite').catch(() => {}); };
       if (ric) ric(run, { timeout: 2400 });
       else run();
-    }, 1800);
-    const onScroll = () => {
+    }, 2800);
+    const armSettle = () => {
       if (window.scrollY > 24) {
         if (settleTimer) window.clearTimeout(settleTimer);
         settleTimer = window.setTimeout(() => {
@@ -141,11 +161,13 @@ export default function App() {
         }, 280);
       }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scroll', armSettle, { passive: true });
+    window.addEventListener('wheel', armSettle, { passive: true });
     return () => {
       window.clearTimeout(prefetchTimer);
       if (settleTimer) window.clearTimeout(settleTimer);
-      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scroll', armSettle);
+      window.removeEventListener('wheel', armSettle);
     };
   }, [workbenchUnlocked]);
 
@@ -233,16 +255,33 @@ export default function App() {
   }, []);
 
   const unlockAndScrollTo = useCallback((sectionId: string, dockTopPx?: number) => {
-    setWorkbenchUnlocked(true);
     if (sectionId === 'top') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
       return;
     }
+    const validTabIds: ZenithDeepTabId[] = [
+      'portfolio-optimizer',
+      'fire-simulator',
+      'stress-test',
+      'fx-glidepath',
+      'estate-transfer',
+      'private-advisory',
+    ];
+    const matchedTab = validTabIds.includes(sectionId as ZenithDeepTabId)
+      ? (sectionId as ZenithDeepTabId)
+      : 'portfolio-optimizer';
+    startTransition(() => {
+      setWorkbenchUnlocked(true);
+      setRequestedDeepTab(matchedTab);
+      setRequestSeq((s) => s + 1);
+    });
     window.setTimeout(() => {
       if (dockTopPx !== undefined) {
-        window.scrollTo({ top: dockTopPx, behavior: 'instant' });
+        window.scrollTo({ top: dockTopPx, behavior: 'auto' });
       } else {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const el =
+          document.getElementById(sectionId) ?? document.getElementById('deep-workbench-root');
+        el?.scrollIntoView({ behavior: 'auto', block: 'start' });
       }
     }, 60);
   }, []);
@@ -293,24 +332,29 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [shortcutHelpOpen, blueprintModalOpen, selectedTier, plansDrawerOpen, unlockAndScrollTo]);
 
-  // Core quantitative computations shared with 3D Hero Stage
+  // Core quantitative computations shared with 3D Hero Stage (deferred Monte Carlo for 0ms clicks/sliders!)
   const portfolioMetrics = useMemo(() => analyzePortfolio(targetWeights), [targetWeights]);
+  const deferredTargetWeights = useDeferredValue(targetWeights);
+  const deferredPortfolioMetrics = useMemo(
+    () => analyzePortfolio(deferredTargetWeights),
+    [deferredTargetWeights],
+  );
   const efficientFrontier = useMemo(() => buildMarkowitzFrontier(), []);
   const efficiencyGap = useMemo(
-    () => evaluateFrontierEfficiencyGap(targetWeights, efficientFrontier),
-    [targetWeights, efficientFrontier],
+    () => evaluateFrontierEfficiencyGap(deferredTargetWeights, efficientFrontier),
+    [deferredTargetWeights, efficientFrontier],
   );
 
   const effectiveSimInput = useMemo<WealthSimulationInput>(() => {
     if (simulationInput.riskProfile === 'portfolio') {
       return {
         ...simulationInput,
-        customExpectedReturnPct: portfolioMetrics.expectedReturnPct,
-        customVolatilityPct: portfolioMetrics.volatilityPct,
+        customExpectedReturnPct: deferredPortfolioMetrics.expectedReturnPct,
+        customVolatilityPct: deferredPortfolioMetrics.volatilityPct,
       };
     }
     return simulationInput;
-  }, [simulationInput, portfolioMetrics]);
+  }, [simulationInput, deferredPortfolioMetrics]);
 
   const simulation = useMemo(
     () => runMonteCarloSimulation(effectiveSimInput),
@@ -493,15 +537,19 @@ export default function App() {
           locale={locale}
           currency={currency}
           savedPlansCount={savedPlans.length}
-          onLocaleChange={setLocale}
-          onCurrencyChange={setCurrency}
+          onLocaleChange={(next) => startTransition(() => setLocale(next))}
+          onCurrencyChange={(next) => startTransition(() => setCurrency(next))}
           onOpenSavedPlans={() => {
-            setWorkbenchUnlocked(true);
-            setPlansDrawerOpen(true);
+            startTransition(() => {
+              setWorkbenchUnlocked(true);
+              setPlansDrawerOpen(true);
+            });
           }}
           onPrintBlueprint={() => {
-            setWorkbenchUnlocked(true);
-            setBlueprintModalOpen(true);
+            startTransition(() => {
+              setWorkbenchUnlocked(true);
+              setBlueprintModalOpen(true);
+            });
           }}
           onNavigateSection={(id) => unlockAndScrollTo(id)}
           onToggleShortcuts={() => setShortcutHelpOpen((p) => !p)}
@@ -522,13 +570,15 @@ export default function App() {
             macroPreset={macroPreset}
             stageMode={stageMode}
             replayStatus={replayStatus}
-            onThemeToggle={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            onThemeToggle={() =>
+              startTransition(() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')))
+            }
             onChangeWeights={handleChangeWeights}
             onChangeMaxCashCapPct={setMaxCashCapPct}
-            onChangeMacroPreset={setMacroPreset}
-            onChangeStageMode={setStageMode}
+            onChangeMacroPreset={(p) => startTransition(() => setMacroPreset(p))}
+            onChangeStageMode={(m) => startTransition(() => setStageMode(m))}
             onGenerateRebalanceOrders={handleGenerateRebalanceOrdersHero}
-            onJumpDeepWorkbench={() => setWorkbenchUnlocked(true)}
+            onJumpDeepWorkbench={() => startTransition(() => setWorkbenchUnlocked(true))}
             onSealReplayUrl={handleSealReplayUrl}
           />
 
@@ -538,7 +588,7 @@ export default function App() {
               fallback={
                 <section className="border-b border-[var(--zw-border)] bg-[var(--zw-bg)] py-16">
                   <div className="mx-auto max-w-[1440px] px-4">
-                    <div className="zw-card flex min-h-[480px] items-center justify-center rounded-2xl p-8">
+                    <div className="zw-card flex min-h-[560px] items-center justify-center rounded-2xl p-8">
                       <span className="font-mono-tabular text-xs font-bold tracking-[0.14em] text-[var(--zw-ink-muted)]">
                         LOADING QUANTITATIVE PRIVATE BANKING WORKBENCH...
                       </span>
@@ -563,6 +613,8 @@ export default function App() {
                 plansDrawerOpen={plansDrawerOpen}
                 blueprintModalOpen={blueprintModalOpen}
                 selectedTier={selectedTier}
+                requestedTab={requestedDeepTab}
+                requestSeq={requestSeq}
                 onUpdateSimInput={(patch) => setSimulationInput((prev) => ({ ...prev, ...patch }))}
                 onOpenSavePlan={() => setPlansDrawerOpen(true)}
                 onClosePlansDrawer={() => setPlansDrawerOpen(false)}

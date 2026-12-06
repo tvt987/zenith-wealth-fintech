@@ -10,6 +10,25 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2022',
     chunkSizeWarningLimit: 600,
+    modulePreload: {
+      polyfill: false,
+      resolveDependencies(_filename, deps) {
+        return deps.filter(
+          (dep) =>
+            !dep.includes('workbench-deep') &&
+            !dep.includes('PortfolioOptimizer') &&
+            !dep.includes('FireSimulator') &&
+            !dep.includes('CrisisReplay') &&
+            !dep.includes('TaxAndGoals') &&
+            !dep.includes('TaxFxHedging') &&
+            !dep.includes('EstateTransfer') &&
+            !dep.includes('Advisory') &&
+            !dep.includes('Blueprint') &&
+            !dep.includes('Booking') &&
+            !dep.includes('SavedPlans'),
+        );
+      },
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -40,32 +59,11 @@ export default defineConfig({
             return 'hero-stage';
           }
           if (
-            n.includes('/node_modules/qrcode/') ||
-            n.includes('/node_modules/dijkstrajs/') ||
-            n.includes('/node_modules/encode-utf8/') ||
-            n.includes('/node_modules/pngjs/') ||
             n.includes('/src/components/WorkbenchDeepSuite') ||
-            n.includes('/src/components/FireSimulatorSection') ||
-            n.includes('/src/components/PortfolioOptimizerSection') ||
-            n.includes('/src/components/EfficientFrontierChart') ||
-            n.includes('/src/components/MonteCarloFanChart') ||
-            n.includes('/src/components/CrisisReplayPanel') ||
-            n.includes('/src/components/StressTestSection') ||
-            n.includes('/src/components/TaxAndGoalsSection') ||
-            n.includes('/src/components/TaxFxHedgingPanel') ||
-            n.includes('/src/components/EstateTransferStudio') ||
-            n.includes('/src/components/AdvisorySection') ||
-            n.includes('/src/components/BlueprintPrintModal') ||
-            n.includes('/src/components/PrintBlueprint') ||
-            n.includes('/src/components/BookingModal') ||
-            n.includes('/src/components/VietQrCheckoutModal') ||
-            n.includes('/src/components/SavedPlansDrawer') ||
             n.includes('/src/engines/stressTestEngine') ||
-            n.includes('/src/engines/taxFxEngine') ||
             n.includes('/src/engines/estateTransferEngine') ||
             n.includes('/src/engines/exportEngine') ||
-            n.includes('/src/i18n/') ||
-            n.includes('/src/data/')
+            n.includes('/src/i18n/')
           ) {
             return 'workbench-deep';
           }

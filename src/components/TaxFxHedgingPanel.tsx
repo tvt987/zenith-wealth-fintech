@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { memo, useDeferredValue, useMemo, useState, type MouseEvent } from 'react';
 import type {
   Currency,
   DrawdownSurvivalGrade,
@@ -67,7 +67,7 @@ function survivalGradeHex(grade: DrawdownSurvivalGrade): string {
   }
 }
 
-export default function TaxFxHedgingPanel({
+function TaxFxHedgingPanelInner({
   locale,
   currency,
   portfolioAumVnd,
@@ -122,7 +122,8 @@ export default function TaxFxHedgingPanel({
     [effectiveAumVnd, usdVndShockPct, goldShockPct, forwardHedgeRatioPct, carryCostBps],
   );
 
-  const fxResult = useMemo(() => simulateMultiCurrencyFxHedge(fxConfig), [fxConfig]);
+  const deferredFxConfig = useDeferredValue(fxConfig);
+  const fxResult = useMemo(() => simulateMultiCurrencyFxHedge(deferredFxConfig), [deferredFxConfig]);
 
   const tlhResult = useMemo(
     () =>
@@ -156,9 +157,10 @@ export default function TaxFxHedgingPanel({
     ],
   );
 
+  const deferredGlideInput = useDeferredValue(glidepathInput);
   const glideResult = useMemo(
-    () => runGlidepathDrawdownSimulation(glidepathInput),
-    [glidepathInput],
+    () => runGlidepathDrawdownSimulation(deferredGlideInput),
+    [deferredGlideInput],
   );
 
   const handleSelectGlideStrategy = (strategy: GlidepathStrategyId) => {
@@ -1231,3 +1233,6 @@ export default function TaxFxHedgingPanel({
     </section>
   );
 }
+
+const TaxFxHedgingPanel = memo(TaxFxHedgingPanelInner);
+export default TaxFxHedgingPanel;

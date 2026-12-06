@@ -473,7 +473,7 @@ function buildStudioPmremTarget(
   sigma = 0.03,
 ): THREE.WebGLRenderTarget {
   const envScene = new THREE.Scene();
-  const domeGeo = new THREE.SphereGeometry(42, 28, 18);
+  const domeGeo = new THREE.SphereGeometry(42, 16, 12);
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -592,28 +592,59 @@ export class ObsidianLabPMREM {
 
 const SOFTWARE_GPU_PATTERN =
   /swiftshader|llvmpipe|softpipe|mesa\s+offscreen|microsoft\s+basic\s+render|virtualbox|vmware|swrast/i;
+const INTEGRATED_GPU_PATTERN =
+  /intel|iris|uhd|vega|radeon\s+graphics|apple\s+m/i;
+
+export type GpuHardwareClass = 'software' | 'integrated' | 'discrete';
+
+let cachedGpuHardwareClass: GpuHardwareClass | null = null;
+
+export function classifyGpuHardware(
+  gl: WebGLRenderingContext | WebGL2RenderingContext | null,
+): GpuHardwareClass {
+  if (!gl) return 'software';
+  let rendererStr = 'unknown';
+  let vendorStr = 'unknown';
+  try {
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    const v = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+    if (typeof r === 'string') rendererStr = r;
+    if (typeof v === 'string') vendorStr = v;
+  } catch {
+    // Ignore masked renderer info
+  }
+  if (SOFTWARE_GPU_PATTERN.test(rendererStr) || SOFTWARE_GPU_PATTERN.test(vendorStr)) {
+    return 'software';
+  }
+  if (INTEGRATED_GPU_PATTERN.test(rendererStr) || INTEGRATED_GPU_PATTERN.test(vendorStr)) {
+    return 'integrated';
+  }
+  return 'discrete';
+}
+
+function probeGpuHardwareBeforeInit(): GpuHardwareClass {
+  if (cachedGpuHardwareClass) return cachedGpuHardwareClass;
+  if (typeof document === 'undefined') return 'software';
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const gl =
+      (probe.getContext('webgl2') as WebGL2RenderingContext | null) ??
+      (probe.getContext('webgl') as WebGLRenderingContext | null);
+    cachedGpuHardwareClass = classifyGpuHardware(gl);
+    return cachedGpuHardwareClass;
+  } catch {
+    cachedGpuHardwareClass = 'discrete';
+    return cachedGpuHardwareClass;
+  }
+}
 
 export function detectRenderTier(
   gl: WebGLRenderingContext | WebGL2RenderingContext | null,
 ): RenderTier {
-  let rendererStr = 'unknown';
-  let vendorStr = 'unknown';
-  if (gl) {
-    try {
-      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      if (dbg) {
-        const r = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
-        const v = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL);
-        if (typeof r === 'string') rendererStr = r;
-        if (typeof v === 'string') vendorStr = v;
-      }
-    } catch {
-      // Ignore masked renderer info
-    }
-  }
-  return !gl || SOFTWARE_GPU_PATTERN.test(rendererStr) || SOFTWARE_GPU_PATTERN.test(vendorStr)
-    ? 'balanced-swiftshader'
-    : 'high-gpu';
+  return classifyGpuHardware(gl) === 'software' ? 'balanced-swiftshader' : 'high-gpu';
 }
 
 const PBR_SLOTS = [
@@ -661,6 +692,9 @@ export function evaluateHeroLineOfSight(
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!mat) return;
     if (mat.transparent && typeof mat.opacity === 'number' && mat.opacity < 0.5) return;
+    if (!obj.geometry.boundingSphere) {
+      obj.geometry.computeBoundingSphere();
+    }
     opaqueMeshes.push(obj);
   });
 
@@ -769,24 +803,42 @@ export class ZenithStageRuntime {
   private readonly gl2: WebGL2RenderingContext | null;
 
   private pendingSync: WebGLSync | null = null;
-  private pendingSyncAtMs = 0;
+  private deferredFenceFrames = 0;
   private rafId: number | null = null;
   private paceTimerId: number | null = null;
   private frameCallback: ((dt: number, elapsedSec: number) => void) | null = null;
   private lastTickMs = 0;
+  private lastRenderEndMs = 0;
+  private scrollingUntilMs = 0;
   private elapsedSec = 0;
   private renderedFrames = 0;
   private lastWidth = 0;
   private lastHeight = 0;
-  private lastDpr = 0;
+  private currentDpr = 0;
+  private dprCeiling = 1.5;
+  private slowGpuFrames = 0;
   private lastShadowSig = '';
   private metricsDirty = false;
   private isDocHidden = false;
   private isInViewport = true;
   private userPaused = false;
+  private externalPaused = false;
   private isDisposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
+  private cachedLos: {
+    heroLineOfSightRatio: number;
+    heroLineOfSightClear: boolean;
+    signboardUnobstructed: boolean;
+  } | null = null;
+  private lastLosCamPos = new THREE.Vector3(999, 999, 999);
+  private lastLosAtMs = 0;
+  private cachedGraphCounts: {
+    walkedTris: number;
+    activeCustomShaders: number;
+    pbrTextureCount: number;
+    hasShadowCaster: boolean;
+  } | null = null;
 
   public constructor(options: ZenithStageRuntimeOptions) {
     this.container = options.container;
@@ -797,8 +849,9 @@ export class ZenithStageRuntime {
     this.signboardCorners = options.signboardCorners ?? [];
     this.onResizeCallback = options.onResize;
 
+    const preGpuClass = probeGpuHardwareBeforeInit();
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: preGpuClass !== 'software',
       alpha: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
@@ -809,7 +862,10 @@ export class ZenithStageRuntime {
       typeof WebGL2RenderingContext !== 'undefined' && ctx instanceof WebGL2RenderingContext
         ? ctx
         : null;
-    this.renderTier = detectRenderTier(ctx);
+    const gpuClass = classifyGpuHardware(ctx);
+    cachedGpuHardwareClass = gpuClass;
+    this.renderTier = gpuClass === 'software' ? 'balanced-swiftshader' : 'high-gpu';
+    this.dprCeiling = gpuClass === 'software' ? 0.85 : gpuClass === 'integrated' ? 1.25 : 1.5;
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -817,7 +873,7 @@ export class ZenithStageRuntime {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type =
       this.renderTier === 'balanced-swiftshader' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    this.renderer.shadowMap.autoUpdate = this.renderTier === 'high-gpu';
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
 
     this.perfGuard = new ClientPerfTelemetryGuard({
@@ -857,6 +913,8 @@ export class ZenithStageRuntime {
       this.camera.updateProjectionMatrix();
     }
     this.renderer.shadowMap.needsUpdate = true;
+    this.cachedGraphCounts = null;
+    this.cachedLos = null;
     this.metricsDirty = true;
   }
 
@@ -882,17 +940,20 @@ export class ZenithStageRuntime {
     const width = Math.max(240, Math.floor(rect.width || this.container.clientWidth || 960));
     const height = Math.max(240, Math.floor(rect.height || this.container.clientHeight || 600));
     const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const dpr =
-      this.renderTier === 'high-gpu' ? Math.min(nativeDpr, 2.0) : Math.min(nativeDpr, 1.0);
+    const targetDpr = Math.min(nativeDpr, this.dprCeiling);
 
-    if (width === this.lastWidth && height === this.lastHeight && Math.abs(dpr - this.lastDpr) < 1e-3) {
+    if (
+      width === this.lastWidth &&
+      height === this.lastHeight &&
+      Math.abs(targetDpr - this.currentDpr) < 1e-3
+    ) {
       return;
     }
     this.lastWidth = width;
     this.lastHeight = height;
-    this.lastDpr = dpr;
+    this.currentDpr = targetDpr;
 
-    this.renderer.setPixelRatio(dpr);
+    this.renderer.setPixelRatio(this.currentDpr);
     this.renderer.setSize(width, height, false);
     const aspect = width / height;
     this.camera.aspect = aspect;
@@ -909,12 +970,25 @@ export class ZenithStageRuntime {
   public setPaused(paused: boolean): void {
     if (this.isDisposed || this.userPaused === paused) return;
     this.userPaused = paused;
-    this.perfGuard.setPaused(paused);
-    if (paused) {
+    const effectivePaused = this.userPaused || this.externalPaused;
+    this.perfGuard.setPaused(effectivePaused);
+    if (effectivePaused) {
       this.cancelScheduled();
-      if (this.perfGuard.getSnapshot().sampleCount >= 1) {
-        this.publishMetricsSnapshot();
-      }
+      this.publishMetricsSnapshot();
+    } else {
+      this.lastTickMs = performance.now();
+      this.scheduleNext(0);
+    }
+  }
+
+  public setExternalPaused(paused: boolean): void {
+    if (this.isDisposed || this.externalPaused === paused) return;
+    this.externalPaused = paused;
+    const effectivePaused = this.userPaused || this.externalPaused;
+    this.perfGuard.setPaused(effectivePaused);
+    if (effectivePaused) {
+      this.cancelScheduled();
+      this.publishMetricsSnapshot();
     } else {
       this.lastTickMs = performance.now();
       this.scheduleNext(0);
@@ -933,6 +1007,11 @@ export class ZenithStageRuntime {
       this.isDocHidden = document.hidden;
       document.addEventListener('visibilitychange', this.onVisibilityChange);
     }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scroll', this.onPassiveScrollBurst, { passive: true });
+      window.addEventListener('wheel', this.onPassiveScrollBurst, { passive: true });
+      window.addEventListener('tvt:pause-bg-webgl', this.onExternalPauseEvent);
+    }
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.resize());
       this.resizeObserver.observe(this.container);
@@ -943,21 +1022,30 @@ export class ZenithStageRuntime {
           const entry = entries[0];
           if (!entry) return;
           this.isInViewport = entry.isIntersecting;
-          if (this.isInViewport && !this.isDocHidden && !this.userPaused) {
+          if (this.isInViewport && !this.isDocHidden && !this.userPaused && !this.externalPaused) {
             this.lastTickMs = performance.now();
             this.scheduleNext(0);
           }
         },
-        { threshold: 0.04 },
+        { threshold: 0.05 },
       );
       this.intersectionObserver.observe(this.container);
     }
   }
 
+  private readonly onPassiveScrollBurst = (): void => {
+    this.scrollingUntilMs = performance.now() + 220;
+  };
+
+  private readonly onExternalPauseEvent = (ev: Event): void => {
+    const nextPaused = Boolean((ev as CustomEvent<{ paused?: boolean }>).detail?.paused);
+    this.setExternalPaused(nextPaused);
+  };
+
   private readonly onVisibilityChange = (): void => {
     if (typeof document === 'undefined') return;
     this.isDocHidden = document.hidden;
-    if (!this.isDocHidden && this.isInViewport && !this.userPaused) {
+    if (!this.isDocHidden && this.isInViewport && !this.userPaused && !this.externalPaused) {
       this.lastTickMs = performance.now();
       this.scheduleNext(0);
     }
@@ -975,13 +1063,27 @@ export class ZenithStageRuntime {
   }
 
   private scheduleNext(delayMs: number): void {
-    if (this.isDisposed || this.userPaused || this.isDocHidden || !this.isInViewport) return;
+    if (
+      this.isDisposed ||
+      this.userPaused ||
+      this.externalPaused ||
+      this.isDocHidden ||
+      !this.isInViewport
+    ) {
+      return;
+    }
     if (this.rafId !== null || this.paceTimerId !== null) return;
 
     if (delayMs > 0) {
       this.paceTimerId = window.setTimeout(() => {
         this.paceTimerId = null;
-        if (!this.isDisposed && !this.userPaused && !this.isDocHidden && this.isInViewport) {
+        if (
+          !this.isDisposed &&
+          !this.userPaused &&
+          !this.externalPaused &&
+          !this.isDocHidden &&
+          this.isInViewport
+        ) {
           this.rafId = requestAnimationFrame(this.tick);
         }
       }, delayMs);
@@ -990,32 +1092,34 @@ export class ZenithStageRuntime {
     }
   }
 
-  private pollWebGL2Fence(nowMs: number): boolean {
+  private pollWebGL2Fence(): boolean {
     if (!this.gl2 || this.pendingSync === null) return true;
     try {
-      const waitRes = this.gl2.clientWaitSync(this.pendingSync, 0, 0);
-      if (
-        waitRes === this.gl2.ALREADY_SIGNALED ||
-        waitRes === this.gl2.CONDITION_SATISFIED ||
-        nowMs - this.pendingSyncAtMs > 75
-      ) {
-        this.gl2.deleteSync(this.pendingSync);
-        this.pendingSync = null;
-        return true;
+      const waitRes = this.gl2.clientWaitSync(
+        this.pendingSync,
+        this.gl2.SYNC_FLUSH_COMMANDS_BIT,
+        0,
+      );
+      if (waitRes === this.gl2.TIMEOUT_EXPIRED && this.renderedFrames >= 2 && this.deferredFenceFrames < 2) {
+        this.deferredFenceFrames += 1;
+        return false;
       }
-      return false;
+      this.gl2.deleteSync(this.pendingSync);
+      this.pendingSync = null;
+      this.deferredFenceFrames = 0;
+      return true;
     } catch {
       this.pendingSync = null;
+      this.deferredFenceFrames = 0;
       return true;
     }
   }
 
-  private issueWebGL2Fence(nowMs: number): void {
+  private issueWebGL2Fence(): void {
     if (!this.gl2 || this.pendingSync !== null) return;
     try {
       this.pendingSync = this.gl2.fenceSync(this.gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
       this.gl2.flush();
-      this.pendingSyncAtMs = nowMs;
     } catch {
       this.pendingSync = null;
     }
@@ -1023,93 +1127,155 @@ export class ZenithStageRuntime {
 
   private readonly tick = (nowMs: number): void => {
     this.rafId = null;
-    if (this.isDisposed || this.userPaused || this.isDocHidden || !this.isInViewport) return;
-
-    // Non-blocking WebGL2 fenceSync check: yield cleanly if previous GPU buffer is still in flight
-    if (!this.pollWebGL2Fence(nowMs)) {
-      this.scheduleNext(32);
+    if (
+      this.isDisposed ||
+      this.userPaused ||
+      this.externalPaused ||
+      this.isDocHidden ||
+      !this.isInViewport
+    ) {
       return;
     }
 
-    const rawDtSec = (nowMs - this.lastTickMs) * 0.001;
+    // 220ms passive scroll-burst GPU yield
+    if (this.renderedFrames >= 6 && nowMs < this.scrollingUntilMs) {
+      this.lastTickMs = nowMs;
+      this.scheduleNext(Math.max(28, Math.ceil(this.scrollingUntilMs - nowMs)));
+      return;
+    }
+
+    // Non-blocking WebGL2 fenceSync check: yield up to 2 rAFs if previous GPU buffer is still in flight
+    if (!this.pollWebGL2Fence()) {
+      this.scheduleNext(this.renderTier === 'balanced-swiftshader' ? 20 : 0);
+      return;
+    }
+
+    const rawDtMs = nowMs - this.lastTickMs;
+    const rawDtSec = rawDtMs * 0.001;
     this.lastTickMs = nowMs;
+
+    // Smooth hardware GPU adaptive DPR step-down (never traps real hardware GPU in a timer!)
+    if (this.renderTier === 'high-gpu' && this.renderedFrames >= 6 && rawDtMs < 250) {
+      if (rawDtMs > 24 && this.currentDpr > 0.85) {
+        this.slowGpuFrames += 1;
+        if (this.slowGpuFrames >= 6) {
+          this.slowGpuFrames = 0;
+          const nextDpr =
+            this.currentDpr > 1.25 ? 1.25 : this.currentDpr > 1.0 ? 1.0 : 0.85;
+          this.dprCeiling = nextDpr;
+          this.currentDpr = nextDpr;
+          this.renderer.setPixelRatio(this.currentDpr);
+          this.renderer.setSize(this.lastWidth, this.lastHeight, false);
+          this.perfGuard.skipNextFrames(2);
+        }
+      } else {
+        this.slowGpuFrames = 0;
+      }
+    }
+
     const dt = Number.isFinite(rawDtSec) ? Math.min(Math.max(rawDtSec, 0), 0.05) : 0.016;
     this.elapsedSec += dt;
 
     this.perfGuard.beginFrame();
     this.frameCallback?.(dt, this.elapsedSec);
     this.renderer.render(this.scene, this.camera);
+    this.lastRenderEndMs = performance.now();
     const recorded = this.perfGuard.endFrame();
 
     this.renderedFrames += 1;
     const snap = this.perfGuard.getSnapshot();
-    if (snap.sampleCount >= 4) {
-      this.issueWebGL2Fence(performance.now());
+    if (this.renderedFrames >= 2) {
+      this.issueWebGL2Fence();
     }
 
     // Publish window.__TVT_STAGE_METRICS__ strictly once sampleCount >= 1
     if (
       snap.sampleCount >= 1 &&
       (this.metricsDirty ||
-        (recorded && (snap.totalFramesRecorded <= 4 || snap.totalFramesRecorded % 4 === 0)))
+        (recorded && (snap.totalFramesRecorded <= 2 || snap.totalFramesRecorded % 12 === 0)))
     ) {
       this.metricsDirty = false;
       this.publishMetricsSnapshot();
     }
 
-    // Fast boot through warmup + initial steady window, then 138ms compositor-friendly SwiftShader pacing
-    const nextDelay =
-      this.renderTier === 'balanced-swiftshader' && snap.sampleCount >= 4 ? 138 : 0;
-    this.scheduleNext(nextDelay);
+    // Strictly paced 130ms SwiftShader cadence once warmup completes (even during hover/drag!)
+    if (this.renderTier === 'balanced-swiftshader' && snap.sampleCount >= 1) {
+      const elapsedRender = performance.now() - this.lastRenderEndMs;
+      const nextDelay = Math.max(24, 130 - Math.max(0, Math.round(elapsedRender)));
+      this.scheduleNext(nextDelay);
+    } else {
+      this.scheduleNext(0);
+    }
   };
 
   public publishMetricsSnapshot(): TvtStageMetrics {
-    const uniqueShaders = new Set<string>();
-    const uniqueTextures = new Set<string>();
-    let walkedTris = 0;
-    let hasShadowCaster = false;
+    if (!this.cachedGraphCounts) {
+      const uniqueShaders = new Set<string>();
+      const uniqueTextures = new Set<string>();
+      let walkedTris = 0;
+      let hasShadowCaster = false;
 
-    if (this.scene.environment instanceof THREE.Texture) {
-      uniqueTextures.add(this.scene.environment.uuid);
+      if (this.scene.environment instanceof THREE.Texture) {
+        uniqueTextures.add(this.scene.environment.uuid);
+      }
+
+      this.scene.traverse((obj) => {
+        if (!obj.visible) return;
+        if (obj instanceof THREE.Light && obj.castShadow) hasShadowCaster = true;
+        if (
+          obj instanceof THREE.Mesh ||
+          obj instanceof THREE.LineSegments ||
+          obj instanceof THREE.Line
+        ) {
+          if (obj instanceof THREE.Mesh) {
+            if (obj.castShadow || obj.receiveShadow) hasShadowCaster = true;
+            const tris = countGeoTriangles(obj.geometry);
+            walkedTris += obj instanceof THREE.InstancedMesh ? tris * obj.count : tris;
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (!mat) continue;
+            if (mat instanceof THREE.ShaderMaterial || Boolean(mat.userData?.tvtCustomShader)) {
+              const tag =
+                typeof mat.userData?.tvtCustomShader === 'string'
+                  ? mat.userData.tvtCustomShader
+                  : mat.uuid;
+              uniqueShaders.add(tag);
+            }
+            const rec = mat as unknown as Record<string, unknown>;
+            for (const slot of PBR_SLOTS) {
+              const tex = rec[slot];
+              if (tex instanceof THREE.Texture) uniqueTextures.add(tex.uuid);
+            }
+          }
+        }
+      });
+
+      this.cachedGraphCounts = {
+        walkedTris,
+        activeCustomShaders: uniqueShaders.size,
+        pbrTextureCount: uniqueTextures.size,
+        hasShadowCaster,
+      };
     }
 
-    this.scene.traverse((obj) => {
-      if (!obj.visible) return;
-      if (obj instanceof THREE.Light && obj.castShadow) hasShadowCaster = true;
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.LineSegments || obj instanceof THREE.Line) {
-        if (obj instanceof THREE.Mesh) {
-          if (obj.castShadow || obj.receiveShadow) hasShadowCaster = true;
-          const tris = countGeoTriangles(obj.geometry);
-          walkedTris += obj instanceof THREE.InstancedMesh ? tris * obj.count : tris;
-        }
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const mat of mats) {
-          if (!mat) continue;
-          if (mat instanceof THREE.ShaderMaterial || Boolean(mat.userData?.tvtCustomShader)) {
-            const tag =
-              typeof mat.userData?.tvtCustomShader === 'string'
-                ? mat.userData.tvtCustomShader
-                : mat.uuid;
-            uniqueShaders.add(tag);
-          }
-          const rec = mat as unknown as Record<string, unknown>;
-          for (const slot of PBR_SLOTS) {
-            const tex = rec[slot];
-            if (tex instanceof THREE.Texture) uniqueTextures.add(tex.uuid);
-          }
-        }
-      }
-    });
+    const nowMs = performance.now();
+    const camMoved = this.camera.position.distanceToSquared(this.lastLosCamPos) > 0.04;
+    if (!this.cachedLos || (camMoved && nowMs - this.lastLosAtMs > 1500)) {
+      this.cachedLos = evaluateHeroLineOfSight(
+        this.camera,
+        this.scene,
+        this.heroAnchor,
+        this.heroRadius,
+        this.signboardCorners,
+        this.scratch,
+      );
+      this.lastLosCamPos.copy(this.camera.position);
+      this.lastLosAtMs = nowMs;
+    }
 
-    const los = evaluateHeroLineOfSight(
-      this.camera,
-      this.scene,
-      this.heroAnchor,
-      this.heroRadius,
-      this.signboardCorners,
-      this.scratch,
-    );
-
+    const los = this.cachedLos;
+    const gc = this.cachedGraphCounts;
     const infoTris = this.renderer.info.render.triangles;
     const infoCalls = this.renderer.info.render.calls;
     const perfPatch = this.perfGuard.toStageMetricsPatch();
@@ -1117,17 +1283,18 @@ export class ZenithStageRuntime {
     const metrics: TvtStageMetrics = {
       mode: 'threejs',
       sceneHasEnvironment: Boolean(this.scene.environment),
-      totalTriangles: infoTris > 0 ? infoTris : walkedTris,
+      totalTriangles: infoTris > 0 ? infoTris : gc.walkedTris,
       drawCalls: infoCalls,
-      activeCustomShaders: uniqueShaders.size,
-      pbrTextureCount: uniqueTextures.size,
-      hasShadows: this.renderer.shadowMap.enabled && hasShadowCaster,
+      activeCustomShaders: gc.activeCustomShaders,
+      pbrTextureCount: gc.pbrTextureCount,
+      hasShadows: this.renderer.shadowMap.enabled && gc.hasShadowCaster,
       hasRaycast: true,
       renderTier: this.renderTier,
       heroLineOfSightRatio: los.heroLineOfSightRatio,
       heroLineOfSightClear: los.heroLineOfSightClear,
       signboardUnobstructed: los.signboardUnobstructed,
       ...perfPatch,
+      paused: this.userPaused || this.externalPaused || perfPatch.paused,
     };
 
     if (typeof window !== 'undefined') {
@@ -1152,6 +1319,11 @@ export class ZenithStageRuntime {
 
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('scroll', this.onPassiveScrollBurst);
+      window.removeEventListener('wheel', this.onPassiveScrollBurst);
+      window.removeEventListener('tvt:pause-bg-webgl', this.onExternalPauseEvent);
     }
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
