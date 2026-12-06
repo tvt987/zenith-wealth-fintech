@@ -23,6 +23,16 @@ import {
   WAVE9_STAGE_CONTROL_EVENT,
   type Wave9StageControlDetail,
 } from '../engines/wave9Studio';
+import {
+  WEALTH_ACTIVITY_PHASES,
+  advanceDirectorState,
+  createInitialDirectorState,
+  getWealthActivityPhaseSpec,
+  selectActivityPhase,
+  toggleAutoCycle,
+  type WealthActivityPhaseId,
+  type WealthDirectorState,
+} from '../engines/wealthActivityDirector';
 import { ZenithStageRuntime, type ZurichLightingPreset } from '../stage3d/zenithStageRuntime';
 import {
   HERO_ORB_DESCRIPTORS,
@@ -176,6 +186,10 @@ function WealthFrontier3DStageInner({
   const [rebalanceFlared, setRebalanceFlared] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [directorState, setDirectorState] = useState<WealthDirectorState>(() =>
+    createInitialDirectorState(true),
+  );
+  const directorRef = useRef<WealthDirectorState>(directorState);
 
   const stageMountRef = useRef<HTMLDivElement | null>(null);
   const fpsSpanRef = useRef<HTMLSpanElement | null>(null);
@@ -528,6 +542,13 @@ function WealthFrontier3DStageInner({
     };
 
     rt.start((dt, elapsedSec) => {
+      const prevDir = directorRef.current;
+      const nextDir = advanceDirectorState(prevDir, dt);
+      directorRef.current = nextDir;
+      if (nextDir.activePhaseId !== prevDir.activePhaseId) {
+        setDirectorState(nextDir);
+      }
+      sceneHandle.setActivityChoreography(nextDir.activePhaseId, nextDir.phaseElapsedSec);
       sceneHandle.updateFrame(dt, elapsedSec);
 
       const orbPositions = sceneHandle.getOrbWorldPositions();
@@ -692,11 +713,34 @@ function WealthFrontier3DStageInner({
     });
   };
 
+  const handleSelectActivityPhase = useCallback((phaseId: WealthActivityPhaseId) => {
+    const next = selectActivityPhase(directorRef.current, phaseId);
+    directorRef.current = next;
+    setDirectorState(next);
+    sceneHandleRef.current?.setActivityChoreography(next.activePhaseId, 0);
+    if (phaseId === 'rebalance') {
+      setRebalanceFlared(true);
+      sceneHandleRef.current?.triggerRebalancePulse();
+    }
+  }, []);
+
+  const handleToggleAutoCycle = useCallback(() => {
+    const next = toggleAutoCycle(directorRef.current);
+    directorRef.current = next;
+    setDirectorState(next);
+  }, []);
+
   const handleTriggerRebalance = () => {
     setRebalanceFlared(true);
+    const next = selectActivityPhase(directorRef.current, 'rebalance');
+    directorRef.current = next;
+    setDirectorState(next);
+    sceneHandleRef.current?.setActivityChoreography('rebalance', 0);
     sceneHandleRef.current?.triggerRebalancePulse();
     onGenerateRebalanceOrders();
   };
+
+  const activePhaseSpec = getWealthActivityPhaseSpec(directorState.activePhaseId);
 
   const handleJumpWorkbenchClick = () => {
     setRebalanceFlared(true);
@@ -919,8 +963,12 @@ function WealthFrontier3DStageInner({
                   data-testid="hero-hud-status-pill"
                   className="inline-flex w-fit items-center gap-2 rounded-full border border-[#C8A253]/70 bg-[#FCFBF8]/94 px-3 py-1 font-mono-tabular text-[10px] font-bold tracking-wider text-[#0F5132] shadow-xs dark:border-[#C8A253]/60 dark:bg-[#0D1513]/94 dark:text-[#E5C886]"
                 >
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#0F5132] dark:bg-[#34D399]" />
-                  <span>{`${lightingBadgeLabel} · ${modeBadgeLabel}`}</span>
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: activePhaseSpec.accentHex }}
+                  />
+                  <span>{`${isVi ? activePhaseSpec.badgeVi : activePhaseSpec.badgeEn} · ${lightingBadgeLabel}`}</span>
+                  <span className="hidden 2xl:inline">{`· ${modeBadgeLabel}`}</span>
                 </div>
               </div>
 
@@ -961,6 +1009,80 @@ function WealthFrontier3DStageInner({
                     ? 'Nhấp khối cầu 3D để ghim tỷ trọng · Ctrl+Lăn chuột để thu phóng'
                     : 'Click 3D Orb to pin sleeve · Drag to orbit · Ctrl+Wheel zoom'}
                 </span>
+              </div>
+            </div>
+
+            {/* Private Wealth Living Advisory Director Bar (4 Interactive Phases + Auto-Cycle, Zero Emojis) */}
+            <div
+              data-testid="living-advisory-bar"
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--zw-border)] bg-[var(--zw-surface-elevated)] px-3 py-2"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: activePhaseSpec.accentHex }}
+                />
+                <span className="font-mono-tabular whitespace-nowrap text-[10px] font-bold tracking-[0.12em] text-[var(--zw-gold)]">
+                  {isVi ? 'TƯ VẤN TRỰC QUAN' : 'LIVING ADVISORY'}
+                </span>
+                <span className="hidden truncate text-[11px] font-medium text-[var(--zw-ink-muted)] xl:inline">
+                  {isVi ? activePhaseSpec.summaryVi : activePhaseSpec.summaryEn}
+                </span>
+              </div>
+
+              <div
+                role="group"
+                aria-label={isVi ? 'Kịch bản hoạt động cố vấn 3D' : 'Living Advisory Choreography Phases'}
+                className="flex flex-wrap items-center gap-1"
+              >
+                {WEALTH_ACTIVITY_PHASES.map((phase) => {
+                  const active = directorState.activePhaseId === phase.id;
+                  const activeStyle =
+                    phase.id === 'stress-test'
+                      ? 'border-[#B45309] bg-[#B45309] text-white'
+                      : phase.id === 'rebalance'
+                        ? 'border-[#C8A253] bg-[#142542] text-[#F6E2A2]'
+                        : 'border-[#C8A253] bg-[var(--zw-forest)] text-[var(--zw-forest-ink)]';
+                  return (
+                    <button
+                      key={phase.id}
+                      type="button"
+                      data-testid={`activity-phase-${phase.id}`}
+                      aria-pressed={active}
+                      onClick={() => handleSelectActivityPhase(phase.id)}
+                      className={`font-mono-tabular inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[10.5px] font-bold transition-colors ${
+                        active
+                          ? activeStyle
+                          : 'border-[var(--zw-border-strong)] bg-[var(--zw-surface)] text-[var(--zw-ink)] hover:border-[var(--zw-gold)] hover:text-[var(--zw-gold)]'
+                      }`}
+                    >
+                      <span aria-hidden="true" className="text-[9.5px] opacity-75">
+                        {phase.stepCode}
+                      </span>
+                      <span>{isVi ? phase.labelVi : phase.labelEn}</span>
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  data-testid="activity-autocycle-toggle"
+                  aria-pressed={directorState.autoCycle}
+                  onClick={handleToggleAutoCycle}
+                  className={`font-mono-tabular inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors ${
+                    directorState.autoCycle
+                      ? 'border-[#C8A253] bg-[var(--zw-gold-soft)] text-[var(--zw-ink)]'
+                      : 'border-[var(--zw-border)] bg-[var(--zw-bg)] text-[var(--zw-ink-muted)] hover:border-[var(--zw-gold)] hover:text-[var(--zw-ink)]'
+                  }`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: directorState.autoCycle ? '#108558' : '#8A9490',
+                    }}
+                  />
+                  <span>{isVi ? 'Tự Động' : 'Auto'}</span>
+                </button>
               </div>
             </div>
 

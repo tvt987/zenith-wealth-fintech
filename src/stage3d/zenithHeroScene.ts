@@ -19,6 +19,8 @@ import {
   createMonteCarloFanMaterial,
   createTravertinePlinthMaterial,
 } from './zenithHeroShaders';
+import type { WealthActivityPhaseId } from '../engines/wealthActivityDirector';
+import { buildLivingWealthActors, type LivingWealthFrameContext } from './livingWealthActors';
 
 export const HERO_GRID_SIZE = 88;
 export const HERO_WORLD_W = 9.8;
@@ -278,6 +280,7 @@ export interface ZenithHeroSceneHandle {
   setHoveredOrb(assetId: AssetClassId | null): void;
   applyHoveredOrb(assetId: AssetClassId | null): void;
   triggerRebalancePulse(): void;
+  setActivityChoreography(phaseId: WealthActivityPhaseId, phaseElapsedSec: number): void;
   updateFrame(dt: number, elapsedSec: number): void;
   getOrbWorldPositions(): Readonly<Record<AssetClassId, THREE.Vector3>>;
   getTangencyWorldPosition(): THREE.Vector3;
@@ -316,11 +319,11 @@ export function buildZenithHeroScene(
   const shadowRes = isSw ? 512 : 1024;
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 2;
-  keyLight.shadow.camera.far = 36;
-  keyLight.shadow.camera.left = -7.5;
-  keyLight.shadow.camera.right = 7.5;
-  keyLight.shadow.camera.top = 7.5;
-  keyLight.shadow.camera.bottom = -7.5;
+  keyLight.shadow.camera.far = 38;
+  keyLight.shadow.camera.left = -8.8;
+  keyLight.shadow.camera.right = 8.8;
+  keyLight.shadow.camera.top = 8.2;
+  keyLight.shadow.camera.bottom = -8.2;
   keyLight.shadow.bias = -0.0006;
   scene.add(keyLight);
 
@@ -1188,35 +1191,47 @@ export function buildZenithHeroScene(
   // Camera Framing & State Synchronization
   // -------------------------------------------------------------------------
   const orbit = {
-    azimuth: -0.28,
+    azimuth: -0.18,
     polar: 0.99,
-    radius: 16.0,
-    targetAzimuth: -0.28,
+    radius: 16.6,
+    targetAzimuth: -0.18,
     targetPolar: 0.99,
-    targetRadius: 16.0,
-    lookAt: new THREE.Vector3(0, 0.36, -0.18),
-    targetLookAt: new THREE.Vector3(0, 0.36, -0.18),
+    targetRadius: 16.6,
+    lookAt: new THREE.Vector3(0.08, 0.34, -0.12),
+    targetLookAt: new THREE.Vector3(0.08, 0.34, -0.12),
     lastUserInteractMs: 0,
   };
 
   const applyModeFraming = (mode: ZenithStageMode) => {
     if (mode === 'horizon') {
-      orbit.targetAzimuth = -0.18;
+      orbit.targetAzimuth = -0.14;
       orbit.targetPolar = 1.03;
-      orbit.targetRadius = 16.4;
-      orbit.targetLookAt.set(0.05, 0.85, -0.45);
+      orbit.targetRadius = 16.8;
+      orbit.targetLookAt.set(0.06, 0.84, -0.42);
     } else if (mode === 'cutaway') {
-      orbit.targetAzimuth = 0.28;
+      orbit.targetAzimuth = 0.24;
       orbit.targetPolar = 0.92;
-      orbit.targetRadius = 14.2;
-      orbit.targetLookAt.set(-0.1, 0.28, -0.15);
+      orbit.targetRadius = 14.8;
+      orbit.targetLookAt.set(-0.08, 0.28, -0.15);
     } else {
-      orbit.targetAzimuth = -0.28;
+      orbit.targetAzimuth = -0.18;
       orbit.targetPolar = 0.99;
-      orbit.targetRadius = 16.0;
-      orbit.targetLookAt.set(0, 0.36, -0.18);
+      orbit.targetRadius = 16.6;
+      orbit.targetLookAt.set(0.08, 0.34, -0.12);
     }
   };
+
+  // -------------------------------------------------------------------------
+  // 7. Wave 18 Living World Actors (Chief Wealth Strategist, Obsidian Desk,
+  //    Family Office Advisor, Dynamic Capital Arcs & Sharpe/Risk-Shield Halos)
+  // -------------------------------------------------------------------------
+  const livingActors = buildLivingWealthActors(scene, registry);
+  let activeActivityPhaseId: WealthActivityPhaseId = 'client-brief';
+  let activeActivityElapsedSec = 0;
+  let latestSharpeRatio = initialState.sharpeRatio;
+  let latestExpectedReturnPct = initialState.expectedReturnPct;
+  let latestVolatilityPct = initialState.volatilityPct;
+  let baseStressIntensity = initRateShock ? 1.0 : 0.0;
 
   const currentTangencyPos = new THREE.Vector3();
   const targetTangencyPos = new THREE.Vector3();
@@ -1300,10 +1315,14 @@ export function buildZenithHeroScene(
     }
 
     surfaceMat.uniforms.uCutawayActive.value = isCutaway ? 1.0 : 0.0;
-    surfaceMat.uniforms.uStressIntensity.value = isRateShock ? 1.0 : 0.0;
-    cutawayMat.uniforms.uStressIntensity.value = isRateShock ? 1.0 : 0.0;
+    baseStressIntensity = isRateShock ? 1.0 : 0.0;
+    surfaceMat.uniforms.uStressIntensity.value = baseStressIntensity;
+    cutawayMat.uniforms.uStressIntensity.value = baseStressIntensity;
     covMat.uniforms.uStressMode.value = isRateShock ? 0.85 : 0.0;
     cutawayWallMesh.visible = isCutaway;
+    latestSharpeRatio = state.sharpeRatio;
+    latestExpectedReturnPct = state.expectedReturnPct;
+    latestVolatilityPct = state.volatilityPct;
 
     mcLinesMat.uniforms.uFocusBoost.value = state.stageMode === 'horizon' ? 0.85 : 0.0;
     mcSheetMat.uniforms.uFocusBoost.value = state.stageMode === 'horizon' ? 0.85 : 0.0;
@@ -1386,6 +1405,39 @@ export function buildZenithHeroScene(
   const ptA = new THREE.Vector3();
   const ptB = new THREE.Vector3();
   const scaleScratch = new THREE.Vector3();
+
+  // Pre-allocated Living World context & orb map (0 allocations per frame!)
+  const livingOrbMap: Record<AssetClassId, THREE.Vector3> = {
+    'equity-etf': orbById.get('equity-etf')!.currentPos,
+    'tech-ai': orbById.get('tech-ai')!.currentPos,
+    'vn-bonds': orbById.get('vn-bonds')!.currentPos,
+    'gold-commodities': orbById.get('gold-commodities')!.currentPos,
+    'cash-reserve': orbById.get('cash-reserve')!.currentPos,
+  };
+  const livingCtx: {
+    phaseId: WealthActivityPhaseId;
+    phaseElapsedSec: number;
+    lightingPreset: ZurichLightingPreset;
+    orbPositions: Readonly<Record<AssetClassId, THREE.Vector3>>;
+    tangencyPos: THREE.Vector3;
+    cursorPos: THREE.Vector3;
+    sharpeRatio: number;
+    expectedReturnPct: number;
+    volatilityPct: number;
+  } = {
+    phaseId: activeActivityPhaseId,
+    phaseElapsedSec: activeActivityElapsedSec,
+    lightingPreset: appliedLighting,
+    orbPositions: livingOrbMap,
+    tangencyPos: currentTangencyPos,
+    cursorPos: currentCursorPos,
+    sharpeRatio: latestSharpeRatio,
+    expectedReturnPct: latestExpectedReturnPct,
+    volatilityPct: latestVolatilityPct,
+  };
+
+  // Run one initial pose sync at T=0 so actors & energy arcs start posed cleanly
+  livingActors.update(0.016, 0, livingCtx as LivingWealthFrameContext);
 
   const updateFrame = (dt: number, elapsedSec: number) => {
     surfaceMat.uniforms.uTime.value = elapsedSec;
@@ -1510,6 +1562,19 @@ export function buildZenithHeroScene(
     } else {
       pulseTorus.visible = false;
     }
+
+    // Update Wave 18 Living World Actors, Energy Arcs & Sharpe/Risk-Shield Halos
+    livingCtx.phaseId = activeActivityPhaseId;
+    livingCtx.phaseElapsedSec = activeActivityElapsedSec;
+    livingCtx.lightingPreset = appliedLighting;
+    livingCtx.sharpeRatio = latestSharpeRatio;
+    livingCtx.expectedReturnPct = latestExpectedReturnPct;
+    livingCtx.volatilityPct = latestVolatilityPct;
+    const choreoStressTint = livingActors.update(dt, elapsedSec, livingCtx as LivingWealthFrameContext);
+    const effStress = Math.max(baseStressIntensity, choreoStressTint * 0.62);
+    surfaceMat.uniforms.uStressIntensity.value = effStress;
+    cutawayMat.uniforms.uStressIntensity.value = effStress;
+    covMat.uniforms.uStressMode.value = Math.max(baseStressIntensity * 0.85, choreoStressTint * 0.72);
   };
 
   // Pre-compile all custom GLSL shaders (including CutawayStrataGLSL) upfront during warmup
@@ -1559,6 +1624,15 @@ export function buildZenithHeroScene(
       impulseStrength = 1.0;
       covMat.uniforms.uRebalanceImpulse.value = 1.0;
       updateImpulseArcs();
+    },
+    setActivityChoreography(phaseId, phaseElapsedSec) {
+      activeActivityPhaseId = phaseId;
+      activeActivityElapsedSec = phaseElapsedSec;
+      if (phaseId === 'rebalance') {
+        covMat.uniforms.uRebalanceImpulse.value = 1.0;
+      } else {
+        covMat.uniforms.uRebalanceImpulse.value = impulseStrength;
+      }
     },
     updateFrame,
     getOrbWorldPositions() {
