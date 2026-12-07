@@ -6,10 +6,12 @@ import {
   AtelierSoftboxPMREM,
   ObsidianLabPMREM,
   applyWorldBoxUv,
+  clampShadowMapSize,
   createBrushedMetalPbr,
   createItalianTravertinePbr,
   createWalnutWainscotPbr,
   type DisposableRegistry,
+  type GpuHardwareClass,
   type ZurichLightingPreset,
 } from './zenithStageRuntime';
 import {
@@ -20,6 +22,7 @@ import {
   createTravertinePlinthMaterial,
 } from './zenithHeroShaders';
 import type { WealthActivityPhaseId } from '../engines/wealthActivityDirector';
+import type { VaultCameraPose } from '../engines/vaultGuidedTour';
 import { buildLivingWealthActors, type LivingWealthFrameContext } from './livingWealthActors';
 
 export const HERO_GRID_SIZE = 88;
@@ -274,6 +277,8 @@ export interface ZenithHeroSceneHandle {
   readonly surfaceMesh: THREE.Mesh;
   syncState(state: ZenithSceneStateInput): { shadowKey: string };
   setCameraPreset(preset: 'gallery' | 'horizon' | 'cutaway'): void;
+  getOrbitPose(): VaultCameraPose;
+  setOrbitPose(pose: VaultCameraPose): void;
   nudgeOrbit(deltaAzimuth: number, deltaPolar: number): void;
   nudgeZoom(deltaRadius: number): void;
   resetOrbit(): void;
@@ -293,6 +298,7 @@ export function buildZenithHeroScene(
   renderer: THREE.WebGLRenderer,
   registry: DisposableRegistry,
   initialState: ZenithSceneStateInput,
+  gpuClass?: GpuHardwareClass,
 ): ZenithHeroSceneHandle {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#F6F4EE');
@@ -301,11 +307,15 @@ export function buildZenithHeroScene(
   const heroAnchor = new THREE.Vector3(0, 0.35, -0.15);
   const heroRadius = 3.6;
 
-  const isSw = renderer.shadowMap.type === THREE.PCFShadowMap;
+  const isSw =
+    gpuClass === 'software' ||
+    renderer.shadowMap.type === THREE.BasicShadowMap ||
+    renderer.shadowMap.type === THREE.PCFShadowMap;
+  const effectiveGpuClass: GpuHardwareClass = gpuClass ?? (isSw ? 'software' : 'discrete');
 
-  // Dual Studio PMREM Environments cached ONCE upfront (zero PMREM bake inside click handlers!)
+  // Daylight PMREM baked upfront for T=0; Night PMREM lazily baked on first dark toggle (faster T=0 boot!)
   const daylightPmrem = new AtelierSoftboxPMREM(renderer);
-  const nightPmrem = new ObsidianLabPMREM(renderer);
+  let nightPmrem: ObsidianLabPMREM | null = null;
   scene.environment = daylightPmrem.texture;
   scene.environmentIntensity = 0.85;
 
@@ -316,7 +326,7 @@ export function buildZenithHeroScene(
   const keyLight = new THREE.DirectionalLight('#FFF7E8', 1.65);
   keyLight.position.set(8.5, 13.8, 9.2);
   keyLight.castShadow = true;
-  const shadowRes = isSw ? 512 : 1024;
+  const shadowRes = clampShadowMapSize(1024, effectiveGpuClass);
   keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 2;
   keyLight.shadow.camera.far = 38;
@@ -1266,7 +1276,10 @@ export function buildZenithHeroScene(
       appliedLighting = state.lightingPreset;
       const isNight = state.lightingPreset === 'night';
       (scene.background as THREE.Color).set(isNight ? '#080D0C' : '#F6F4EE');
-      scene.environment = isNight ? nightPmrem.texture : daylightPmrem.texture;
+      if (isNight && !nightPmrem) {
+        nightPmrem = new ObsidianLabPMREM(renderer);
+      }
+      scene.environment = isNight && nightPmrem ? nightPmrem.texture : daylightPmrem.texture;
       scene.environmentIntensity = isNight ? 0.95 : 0.85;
       renderer.toneMappingExposure = isNight ? 1.08 : 1.02;
 
@@ -1600,6 +1613,27 @@ export function buildZenithHeroScene(
       orbit.lastUserInteractMs = performance.now();
       applyModeFraming(preset === 'gallery' ? 'surface' : preset);
     },
+    getOrbitPose() {
+      return {
+        azimuth: orbit.azimuth,
+        polar: orbit.polar,
+        radius: orbit.radius,
+        lookAtX: orbit.lookAt.x,
+        lookAtY: orbit.lookAt.y,
+        lookAtZ: orbit.lookAt.z,
+      };
+    },
+    setOrbitPose(pose) {
+      orbit.lastUserInteractMs = performance.now();
+      orbit.azimuth = pose.azimuth;
+      orbit.targetAzimuth = pose.azimuth;
+      orbit.polar = pose.polar;
+      orbit.targetPolar = pose.polar;
+      orbit.radius = pose.radius;
+      orbit.targetRadius = pose.radius;
+      orbit.lookAt.set(pose.lookAtX, pose.lookAtY, pose.lookAtZ);
+      orbit.targetLookAt.set(pose.lookAtX, pose.lookAtY, pose.lookAtZ);
+    },
     nudgeOrbit(deltaAzimuth, deltaPolar) {
       orbit.lastUserInteractMs = performance.now();
       orbit.targetAzimuth += deltaAzimuth;
@@ -1653,7 +1687,7 @@ export function buildZenithHeroScene(
     }),
     disposePmrems() {
       daylightPmrem.dispose();
-      nightPmrem.dispose();
+      nightPmrem?.dispose();
     },
   };
 }

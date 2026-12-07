@@ -4,6 +4,7 @@ import {
   type StageMetricsPerfPatch,
   type TextContentTarget,
 } from '../engines/clientPerfTelemetryGuard';
+import type { LazyPostFxPipeline } from './lazyVaultPostFx';
 
 export type RenderTier = 'high-gpu' | 'balanced-swiftshader';
 export type StageRenderMode = 'threejs' | 'webgl2-hybrid' | 'canvas2d-gpu';
@@ -647,6 +648,47 @@ export function detectRenderTier(
   return classifyGpuHardware(gl) === 'software' ? 'balanced-swiftshader' : 'high-gpu';
 }
 
+export interface ShadowMapPolicy {
+  readonly mapSize: 512 | 1024;
+  readonly shadowMapType: THREE.ShadowMapType;
+  readonly allowLazyBloom: boolean;
+}
+
+/**
+ * Wave 19F Zero-Lag Shadow & Lazy Post-FX Policy:
+ * - SwiftShader / software: 512px THREE.BasicShadowMap, bloom strictly bypassed.
+ * - Integrated GPU: <= 1024px THREE.PCFSoftShadowMap, bloom bypassed to preserve 60 FPS.
+ * - Discrete GPU: <= 1024px THREE.PCFSoftShadowMap, lazy dynamic-import bloom permitted.
+ */
+export function resolveShadowMapPolicy(gpuClass: GpuHardwareClass): ShadowMapPolicy {
+  if (gpuClass === 'software') {
+    return {
+      mapSize: 512,
+      shadowMapType: THREE.BasicShadowMap,
+      allowLazyBloom: false,
+    };
+  }
+  if (gpuClass === 'integrated') {
+    return {
+      mapSize: 1024,
+      shadowMapType: THREE.PCFSoftShadowMap,
+      allowLazyBloom: false,
+    };
+  }
+  return {
+    mapSize: 1024,
+    shadowMapType: THREE.PCFSoftShadowMap,
+    allowLazyBloom: true,
+  };
+}
+
+/** Clamps any requested shadow map size to <= 512 on SwiftShader and <= 1024 on GPU. */
+export function clampShadowMapSize(requested: number, gpuClass: GpuHardwareClass): number {
+  const ceiling = resolveShadowMapPolicy(gpuClass).mapSize;
+  const safeReq = Number.isFinite(requested) ? Math.max(128, Math.trunc(requested)) : ceiling;
+  return Math.min(ceiling, safeReq);
+}
+
 const PBR_SLOTS = [
   'map',
   'normalMap',
@@ -669,6 +711,15 @@ export interface StageScratch {
   readonly vec3B: THREE.Vector3;
   readonly vec3C: THREE.Vector3;
   readonly vec3D: THREE.Vector3;
+  readonly vec3E: THREE.Vector3;
+  readonly vec3F: THREE.Vector3;
+  readonly sampleTargets: readonly [
+    THREE.Vector3,
+    THREE.Vector3,
+    THREE.Vector3,
+    THREE.Vector3,
+    THREE.Vector3,
+  ];
   readonly raycaster: THREE.Raycaster;
 }
 
@@ -701,20 +752,18 @@ export function evaluateHeroLineOfSight(
   const camPos = scratch.vec3A.copy(camera.position);
   const forward = scratch.vec3B.copy(heroAnchor).sub(camPos).normalize();
   const worldUp = scratch.vec3C.set(0, 1, 0);
-  const right = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
-  const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+  const right = scratch.vec3E.crossVectors(forward, worldUp).normalize();
+  const up = scratch.vec3F.crossVectors(right, forward).normalize();
   const offset = 0.35 * heroRadius;
 
-  const sampleTargets = [
-    heroAnchor,
-    new THREE.Vector3().copy(heroAnchor).addScaledVector(right, offset),
-    new THREE.Vector3().copy(heroAnchor).addScaledVector(right, -offset),
-    new THREE.Vector3().copy(heroAnchor).addScaledVector(up, offset * 0.65),
-    new THREE.Vector3().copy(heroAnchor).addScaledVector(up, -offset * 0.65),
-  ];
+  scratch.sampleTargets[0].copy(heroAnchor);
+  scratch.sampleTargets[1].copy(heroAnchor).addScaledVector(right, offset);
+  scratch.sampleTargets[2].copy(heroAnchor).addScaledVector(right, -offset);
+  scratch.sampleTargets[3].copy(heroAnchor).addScaledVector(up, offset * 0.65);
+  scratch.sampleTargets[4].copy(heroAnchor).addScaledVector(up, -offset * 0.65);
 
   let clearHits = 0;
-  for (const target of sampleTargets) {
+  for (const target of scratch.sampleTargets) {
     const dir = scratch.vec3D.copy(target).sub(camPos);
     const maxDist = dir.length();
     if (maxDist < 0.01) {
@@ -785,7 +834,9 @@ export class ZenithStageRuntime {
   public scene: THREE.Scene;
   public camera: THREE.PerspectiveCamera;
   public readonly renderer: THREE.WebGLRenderer;
+  public readonly gpuClass: GpuHardwareClass;
   public readonly renderTier: RenderTier;
+  public readonly shadowPolicy: ShadowMapPolicy;
   public readonly registry = new DisposableRegistry();
   public readonly perfGuard: ClientPerfTelemetryGuard;
   public readonly scratch: StageScratch = {
@@ -793,6 +844,15 @@ export class ZenithStageRuntime {
     vec3B: new THREE.Vector3(),
     vec3C: new THREE.Vector3(),
     vec3D: new THREE.Vector3(),
+    vec3E: new THREE.Vector3(),
+    vec3F: new THREE.Vector3(),
+    sampleTargets: [
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+      new THREE.Vector3(),
+    ],
     raycaster: new THREE.Raycaster(),
   };
 
@@ -801,6 +861,8 @@ export class ZenithStageRuntime {
   private signboardCorners: readonly THREE.Vector3[];
   private readonly onResizeCallback?: (width: number, height: number) => void;
   private readonly gl2: WebGL2RenderingContext | null;
+  private postFx: LazyPostFxPipeline | null = null;
+  private postFxRequested = false;
 
   private pendingSync: WebGLSync | null = null;
   private deferredFenceFrames = 0;
@@ -864,15 +926,16 @@ export class ZenithStageRuntime {
         : null;
     const gpuClass = classifyGpuHardware(ctx);
     cachedGpuHardwareClass = gpuClass;
+    this.gpuClass = gpuClass;
     this.renderTier = gpuClass === 'software' ? 'balanced-swiftshader' : 'high-gpu';
+    this.shadowPolicy = resolveShadowMapPolicy(gpuClass);
     this.dprCeiling = gpuClass === 'software' ? 0.85 : gpuClass === 'integrated' ? 1.25 : 1.5;
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type =
-      this.renderTier === 'balanced-swiftshader' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = this.shadowPolicy.shadowMapType;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
 
@@ -916,6 +979,28 @@ export class ZenithStageRuntime {
     this.cachedGraphCounts = null;
     this.cachedLos = null;
     this.metricsDirty = true;
+
+    // Wave 19F: Lazily load discrete-GPU-only post-processing via dynamic import()
+    // Strictly bypassed on SwiftShader (balanced-swiftshader) and integrated GPUs!
+    if (this.shadowPolicy.allowLazyBloom && !this.postFxRequested && !this.isDisposed) {
+      this.postFxRequested = true;
+      const w = this.lastWidth || 960;
+      const h = this.lastHeight || 600;
+      const pr = this.currentDpr || 1;
+      void import('./lazyVaultPostFx')
+        .then(({ loadLazyVaultPostFx }) =>
+          loadLazyVaultPostFx(this.renderer, this.scene, this.camera, w, h, pr),
+        )
+        .then((pipeline) => {
+          if (!pipeline) return;
+          if (this.isDisposed) {
+            pipeline.dispose();
+            return;
+          }
+          this.postFx = pipeline;
+        })
+        .catch(() => undefined);
+    }
   }
 
   public bindFpsElement(el: TextContentTarget | null): void {
@@ -955,6 +1040,7 @@ export class ZenithStageRuntime {
 
     this.renderer.setPixelRatio(this.currentDpr);
     this.renderer.setSize(width, height, false);
+    this.postFx?.setSize(width, height, this.currentDpr);
     const aspect = width / height;
     this.camera.aspect = aspect;
     this.camera.fov = aspect < 1.25 ? 49 : 36;
@@ -1166,6 +1252,7 @@ export class ZenithStageRuntime {
           this.currentDpr = nextDpr;
           this.renderer.setPixelRatio(this.currentDpr);
           this.renderer.setSize(this.lastWidth, this.lastHeight, false);
+          this.postFx?.setSize(this.lastWidth, this.lastHeight, this.currentDpr);
           this.perfGuard.skipNextFrames(2);
         }
       } else {
@@ -1178,7 +1265,11 @@ export class ZenithStageRuntime {
 
     this.perfGuard.beginFrame();
     this.frameCallback?.(dt, this.elapsedSec);
-    this.renderer.render(this.scene, this.camera);
+    if (this.postFx) {
+      this.postFx.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.lastRenderEndMs = performance.now();
     const recorded = this.perfGuard.endFrame();
 
@@ -1331,6 +1422,8 @@ export class ZenithStageRuntime {
     this.intersectionObserver = null;
 
     this.perfGuard.dispose();
+    this.postFx?.dispose();
+    this.postFx = null;
     this.registry.disposeAll();
 
     this.scene.traverse((obj) => {

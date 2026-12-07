@@ -1,4 +1,13 @@
-import { Suspense, lazy, memo, startTransition, useEffect, useMemo, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  memo,
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { TRANSLATIONS } from '../i18n/translations';
 import type {
   AdvisoryTier,
@@ -191,24 +200,30 @@ function WorkbenchDeepSuiteInner({
   const needEstate =
     activeTab === 'estate-transfer' || activeTab === 'fire-simulator' || blueprintModalOpen;
 
+  const deferredTargetWeights = useDeferredValue(targetWeights);
+  const deferredTaxConfig = useDeferredValue(taxConfig);
+  const deferredLifeGoals = useDeferredValue(lifeGoals);
+  const deferredEstateInput = useDeferredValue(estateInput);
+  const deferredSimInput = useDeferredValue(simulationInput);
+
   const stressSuite = useMemo(() => {
     if (!needStressAndGoals) return null;
     const activeAum = Math.max(
       rebalanceSummary.totalPortfolioVnd,
-      simulationInput.initialCapitalVnd,
+      deferredSimInput.initialCapitalVnd,
     );
     return runHistoricalStressTestSuite(
-      targetWeights,
+      deferredTargetWeights,
       activeAum,
-      simulationInput.monthlyRetirementExpenseVnd,
+      deferredSimInput.monthlyRetirementExpenseVnd,
       efficientFrontier.maxSharpe.weights,
     );
   }, [
     needStressAndGoals,
-    targetWeights,
+    deferredTargetWeights,
     rebalanceSummary.totalPortfolioVnd,
-    simulationInput.initialCapitalVnd,
-    simulationInput.monthlyRetirementExpenseVnd,
+    deferredSimInput.initialCapitalVnd,
+    deferredSimInput.monthlyRetirementExpenseVnd,
     efficientFrontier.maxSharpe.weights,
   ]);
 
@@ -216,34 +231,34 @@ function WorkbenchDeepSuiteInner({
     () =>
       needStressAndGoals
         ? calculateVietnamTaxFeeDrag({
-            initialCapitalVnd: simulationInput.initialCapitalVnd,
-            monthlyContributionVnd: simulationInput.monthlyContributionVnd,
+            initialCapitalVnd: deferredSimInput.initialCapitalVnd,
+            monthlyContributionVnd: deferredSimInput.monthlyContributionVnd,
             metrics: portfolioMetrics,
-            weights: targetWeights,
-            config: taxConfig,
+            weights: deferredTargetWeights,
+            config: deferredTaxConfig,
           })
         : null,
     [
       needStressAndGoals,
-      simulationInput.initialCapitalVnd,
-      simulationInput.monthlyContributionVnd,
+      deferredSimInput.initialCapitalVnd,
+      deferredSimInput.monthlyContributionVnd,
       portfolioMetrics,
-      targetWeights,
-      taxConfig,
+      deferredTargetWeights,
+      deferredTaxConfig,
     ],
   );
 
   const goalsResult = useMemo(
     () =>
       needStressAndGoals
-        ? evaluateMultiGoalPlan(lifeGoals, simulation, simulation.appliedReturnPct)
+        ? evaluateMultiGoalPlan(deferredLifeGoals, simulation, simulation.appliedReturnPct)
         : null,
-    [needStressAndGoals, lifeGoals, simulation],
+    [needStressAndGoals, deferredLifeGoals, simulation],
   );
 
   const estateResult = useMemo(
-    () => (needEstate ? simulateEstateTransfer(estateInput) : null),
-    [needEstate, estateInput],
+    () => (needEstate ? simulateEstateTransfer(deferredEstateInput) : null),
+    [needEstate, deferredEstateInput],
   );
 
   const handleApplyDefensiveHedge = () => {

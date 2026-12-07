@@ -224,3 +224,31 @@ export function FileTextIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function CompassTourIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <circle cx="10" cy="10" r="7.2" />
+      <path d="m13.4 6.6-1.9 4.9-4.9 1.9 1.9-4.9 4.9-1.9Z" strokeLinejoin="round" />
+      <circle cx="10" cy="10" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function VolumeOnIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M3.5 8h3l4-3.5v11L6.5 12h-3a.8.8 0 0 1-.8-.8V8.8a.8.8 0 0 1 .8-.8Z" strokeLinejoin="round" />
+      <path d="M13.5 7.4a3.8 3.8 0 0 1 0 5.2M15.8 5.4a6.6 6.6 0 0 1 0 9.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function VolumeOffIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" {...props}>
+      <path d="M3.5 8h3l4-3.5v11L6.5 12h-3a.8.8 0 0 1-.8-.8V8.8a.8.8 0 0 1 .8-.8Z" strokeLinejoin="round" />
+      <path d="m13.2 7.5 4 5m0-5-4 5" strokeLinecap="round" />
+    </svg>
+  );
+}

@@ -342,9 +342,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [shortcutHelpOpen, blueprintModalOpen, docsOpen, selectedTier, plansDrawerOpen, unlockAndScrollTo]);
 
-  // Core quantitative computations shared with 3D Hero Stage (deferred Monte Carlo for 0ms clicks/sliders!)
+  // Core quantitative computations shared with 3D Hero Stage (deferred Monte Carlo/Sharpe/rebalance for <16ms INP!)
   const portfolioMetrics = useMemo(() => analyzePortfolio(targetWeights), [targetWeights]);
   const deferredTargetWeights = useDeferredValue(targetWeights);
+  const deferredSimulationInput = useDeferredValue(simulationInput);
+  const deferredCurrentHoldings = useDeferredValue(currentHoldings);
   const deferredPortfolioMetrics = useMemo(
     () => analyzePortfolio(deferredTargetWeights),
     [deferredTargetWeights],
@@ -356,15 +358,15 @@ export default function App() {
   );
 
   const effectiveSimInput = useMemo<WealthSimulationInput>(() => {
-    if (simulationInput.riskProfile === 'portfolio') {
+    if (deferredSimulationInput.riskProfile === 'portfolio') {
       return {
-        ...simulationInput,
+        ...deferredSimulationInput,
         customExpectedReturnPct: deferredPortfolioMetrics.expectedReturnPct,
         customVolatilityPct: deferredPortfolioMetrics.volatilityPct,
       };
     }
-    return simulationInput;
-  }, [simulationInput, deferredPortfolioMetrics]);
+    return deferredSimulationInput;
+  }, [deferredSimulationInput, deferredPortfolioMetrics]);
 
   const simulation = useMemo(
     () => runMonteCarloSimulation(effectiveSimInput),
@@ -372,8 +374,8 @@ export default function App() {
   );
 
   const rebalanceSummary = useMemo(
-    () => generateRebalanceTickets(currentHoldings, targetWeights),
-    [currentHoldings, targetWeights],
+    () => generateRebalanceTickets(deferredCurrentHoldings, deferredTargetWeights),
+    [deferredCurrentHoldings, deferredTargetWeights],
   );
 
   const handleChangeWeights = useCallback(
@@ -382,7 +384,9 @@ export default function App() {
       if (capped['cash-reserve'] > maxCashCapPct) {
         capped = normalizeWeights(capped, 'cash-reserve', maxCashCapPct);
       }
-      setTargetWeights(capped);
+      startTransition(() => {
+        setTargetWeights(capped);
+      });
       if (note) {
         const m = analyzePortfolio(capped);
         showToast(
@@ -402,18 +406,24 @@ export default function App() {
     if (next['cash-reserve'] > maxCashCapPct) {
       next = normalizeWeights(next, 'cash-reserve', maxCashCapPct);
     }
-    setTargetWeights(next);
+    startTransition(() => {
+      setTargetWeights(next);
+    });
   };
 
   const handleHoldingChange = (assetId: AssetClassId, amountVnd: number) => {
-    setCurrentHoldings((prev) => ({
-      ...prev,
-      [assetId]: Math.max(0, Math.round(amountVnd)),
-    }));
+    startTransition(() => {
+      setCurrentHoldings((prev) => ({
+        ...prev,
+        [assetId]: Math.max(0, Math.round(amountVnd)),
+      }));
+    });
   };
 
   const handleExecuteRebalance = () => {
-    setCurrentHoldings(applyRebalanceToHoldings(rebalanceSummary));
+    startTransition(() => {
+      setCurrentHoldings(applyRebalanceToHoldings(rebalanceSummary));
+    });
     showToast(
       locale === 'vi'
         ? 'Đã khớp lệnh tái cân bằng 0 VND (ΣΔ = 0 ₫)'
@@ -430,7 +440,9 @@ export default function App() {
   };
 
   const handleResetDrift = () => {
-    setCurrentHoldings(createDefaultHoldings());
+    startTransition(() => {
+      setCurrentHoldings(createDefaultHoldings());
+    });
     showToast(
       locale === 'vi'
         ? 'Đã nạp dữ liệu lệch thị trường mẫu'
@@ -439,12 +451,14 @@ export default function App() {
   };
 
   const handleSyncToFire = () => {
-    setSimulationInput((prev) => ({
-      ...prev,
-      riskProfile: 'portfolio',
-      customExpectedReturnPct: portfolioMetrics.expectedReturnPct,
-      customVolatilityPct: portfolioMetrics.volatilityPct,
-    }));
+    startTransition(() => {
+      setSimulationInput((prev) => ({
+        ...prev,
+        riskProfile: 'portfolio',
+        customExpectedReturnPct: portfolioMetrics.expectedReturnPct,
+        customVolatilityPct: portfolioMetrics.volatilityPct,
+      }));
+    });
     unlockAndScrollTo('fire-simulator');
     showToast(
       locale === 'vi'
@@ -588,7 +602,7 @@ export default function App() {
               startTransition(() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')))
             }
             onChangeWeights={handleChangeWeights}
-            onChangeMaxCashCapPct={setMaxCashCapPct}
+            onChangeMaxCashCapPct={(cap) => startTransition(() => setMaxCashCapPct(cap))}
             onChangeMacroPreset={(p) => startTransition(() => setMacroPreset(p))}
             onChangeStageMode={(m) => startTransition(() => setStageMode(m))}
             onGenerateRebalanceOrders={handleGenerateRebalanceOrdersHero}
@@ -629,7 +643,9 @@ export default function App() {
                 selectedTier={selectedTier}
                 requestedTab={requestedDeepTab}
                 requestSeq={requestSeq}
-                onUpdateSimInput={(patch) => setSimulationInput((prev) => ({ ...prev, ...patch }))}
+                onUpdateSimInput={(patch) =>
+                  startTransition(() => setSimulationInput((prev) => ({ ...prev, ...patch })))
+                }
                 onOpenSavePlan={() => setPlansDrawerOpen(true)}
                 onClosePlansDrawer={() => setPlansDrawerOpen(false)}
                 onSaveCurrentPlan={handleSaveCurrentPlan}

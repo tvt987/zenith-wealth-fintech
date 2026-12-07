@@ -1,4 +1,13 @@
-import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 import type {
   AssetClassId,
@@ -33,6 +42,17 @@ import {
   type WealthActivityPhaseId,
   type WealthDirectorState,
 } from '../engines/wealthActivityDirector';
+import { VaultAudioFoley } from '../engines/vaultAudioFoley';
+import {
+  VAULT_TOUR_STOPS,
+  advanceVaultTour,
+  cancelVaultTour,
+  createInitialTourState,
+  getVaultTourStop,
+  jumpToTourStop,
+  startVaultTour,
+  type VaultTourState,
+} from '../engines/vaultGuidedTour';
 import { ZenithStageRuntime, type ZurichLightingPreset } from '../stage3d/zenithStageRuntime';
 import {
   HERO_ORB_DESCRIPTORS,
@@ -44,6 +64,7 @@ import {
 } from '../stage3d/zenithHeroScene';
 import {
   ActivityIcon,
+  CompassTourIcon,
   LandmarkIcon,
   LayersIcon,
   MoonIcon,
@@ -51,6 +72,8 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
   SunIcon,
+  VolumeOffIcon,
+  VolumeOnIcon,
 } from './Icons';
 
 export interface WealthFrontier3DStageProps {
@@ -186,6 +209,10 @@ function WealthFrontier3DStageInner({
   const [rebalanceFlared, setRebalanceFlared] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [webglUnavailable, setWebglUnavailable] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [tourState, setTourState] = useState<VaultTourState>(() => createInitialTourState());
+  const tourStateRef = useRef<VaultTourState>(tourState);
+  const foleyRef = useRef<VaultAudioFoley | null>(null);
   const [directorState, setDirectorState] = useState<WealthDirectorState>(() =>
     createInitialDirectorState(true),
   );
@@ -209,28 +236,32 @@ function WealthFrontier3DStageInner({
   const mcP50PillRef = useRef<HTMLDivElement | null>(null);
   const mcP10PillRef = useRef<HTMLDivElement | null>(null);
 
+  const deferredMacroPreset = useDeferredValue(macroPreset);
+  const deferredMaxCashCapPct = useDeferredValue(maxCashCapPct);
+  const deferredSimInput = useDeferredValue(simulationInput);
+
   const fistaTangency = useMemo(
     () =>
       solveFistaMaxSharpeSimplex({
-        riskFreeRatePct: macroPreset === 'rate-shock-2022' ? 6.0 : 4.5,
-        maxCashWeight: maxCashCapPct / 100,
+        riskFreeRatePct: deferredMacroPreset === 'rate-shock-2022' ? 6.0 : 4.5,
+        maxCashWeight: deferredMaxCashCapPct / 100,
       }),
-    [macroPreset, maxCashCapPct],
+    [deferredMacroPreset, deferredMaxCashCapPct],
   );
 
   const realFire = useMemo(
     () =>
       computeRealFireCorpus(
-        simulationInput.monthlyRetirementExpenseVnd * 12,
-        simulationInput.annualInflationPct,
-        simulationInput.horizonYears,
-        simulationInput.safeWithdrawalRatePct,
+        deferredSimInput.monthlyRetirementExpenseVnd * 12,
+        deferredSimInput.annualInflationPct,
+        deferredSimInput.horizonYears,
+        deferredSimInput.safeWithdrawalRatePct,
       ),
     [
-      simulationInput.monthlyRetirementExpenseVnd,
-      simulationInput.annualInflationPct,
-      simulationInput.horizonYears,
-      simulationInput.safeWithdrawalRatePct,
+      deferredSimInput.monthlyRetirementExpenseVnd,
+      deferredSimInput.annualInflationPct,
+      deferredSimInput.horizonYears,
+      deferredSimInput.safeWithdrawalRatePct,
     ],
   );
 
@@ -298,9 +329,31 @@ function WealthFrontier3DStageInner({
       if (togglePin) {
         setPinnedAssetId((prev) => (prev === assetId ? null : assetId));
       }
+      foleyRef.current?.playRebalanceTick('subtle');
     },
     [],
   );
+
+  const cancelTourGracefully = useCallback(() => {
+    const cur = tourStateRef.current;
+    if (!cur.active) return;
+    const cancelled = cancelVaultTour(cur);
+    tourStateRef.current = cancelled;
+    setTourState(cancelled);
+  }, []);
+
+  const cancelTourRef = useRef(cancelTourGracefully);
+  cancelTourRef.current = cancelTourGracefully;
+
+  // Opt-in Procedural Web Audio Foley lifecycle (ZERO AudioContext created until user clicks Sound: OFF)
+  useEffect(() => {
+    const foley = new VaultAudioFoley();
+    foleyRef.current = foley;
+    return () => {
+      foley.dispose();
+      foleyRef.current = null;
+    };
+  }, []);
 
   const handleSurfaceSolveAtWorld = useCallback(
     (worldX: number, worldZ: number) => {
@@ -368,7 +421,12 @@ function WealthFrontier3DStageInner({
         },
       });
 
-      sceneHandle = buildZenithHeroScene(rt.renderer, rt.registry, latestPayloadRef.current);
+      sceneHandle = buildZenithHeroScene(
+        rt.renderer,
+        rt.registry,
+        latestPayloadRef.current,
+        rt.gpuClass,
+      );
       rt.attachScene(sceneHandle.scene, sceneHandle.camera, sceneHandle.signboardCorners);
     } catch {
       setWebglUnavailable(true);
@@ -454,6 +512,9 @@ function WealthFrontier3DStageInner({
         drag.moved += Math.hypot(dx, dy);
         drag.lastX = e.clientX;
         drag.lastY = e.clientY;
+        if (drag.moved > 4) {
+          cancelTourRef.current();
+        }
         sceneHandle.nudgeOrbit(-dx * 0.006, -dy * 0.0046);
         if (lastCursorStyle !== 'grabbing') {
           lastCursorStyle = 'grabbing';
@@ -496,6 +557,7 @@ function WealthFrontier3DStageInner({
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) {
         e.preventDefault();
+        cancelTourRef.current();
         sceneHandle.nudgeZoom(e.deltaY * 0.008);
       }
     };
@@ -541,12 +603,51 @@ function WealthFrontier3DStageInner({
       el.style.opacity = '1';
     };
 
+    // Pre-allocated scratch buffers for Guided Tour & 2D callout placement (0 per-frame GC!)
+    const tourPoseScratch = {
+      azimuth: 0,
+      polar: 0,
+      radius: 16,
+      lookAtX: 0,
+      lookAtY: 0,
+      lookAtZ: 0,
+    };
+    const placedPills = Array.from({ length: 8 }, () => ({ x: 0, y: 0 }));
+    let lastTourWallMs = performance.now();
+    let lastTourSeq = tourStateRef.current.transitionSeq;
+
     rt.start((dt, elapsedSec) => {
+      const nowWallMs = performance.now();
+      const prevTour = tourStateRef.current;
+      if (prevTour.active) {
+        const wallDtSec =
+          prevTour.transitionSeq !== lastTourSeq
+            ? dt
+            : Math.min(0.25, Math.max(dt, (nowWallMs - lastTourWallMs) * 0.001));
+        lastTourSeq = prevTour.transitionSeq;
+        const step = advanceVaultTour(prevTour, wallDtSec, tourPoseScratch);
+        tourStateRef.current = step.state;
+        if (step.pose) {
+          sceneHandle.setOrbitPose(step.pose);
+        }
+        if (step.enteredStopIndex !== null) {
+          const stop = getVaultTourStop(step.enteredStopIndex);
+          const syncedDir = selectActivityPhase(directorRef.current, stop.linkedPhaseId);
+          directorRef.current = syncedDir;
+          setDirectorState(syncedDir);
+          setTourState(step.state);
+          foleyRef.current?.playTourStopCue(step.enteredStopIndex);
+          foleyRef.current?.playPhaseChord(stop.linkedPhaseId);
+        }
+      }
+      lastTourWallMs = nowWallMs;
+
       const prevDir = directorRef.current;
       const nextDir = advanceDirectorState(prevDir, dt);
       directorRef.current = nextDir;
       if (nextDir.activePhaseId !== prevDir.activePhaseId) {
         setDirectorState(nextDir);
+        foleyRef.current?.playPhaseChord(nextDir.activePhaseId);
       }
       sceneHandle.setActivityChoreography(nextDir.activePhaseId, nextDir.phaseElapsedSec);
       sceneHandle.updateFrame(dt, elapsedSec);
@@ -554,21 +655,24 @@ function WealthFrontier3DStageInner({
       const orbPositions = sceneHandle.getOrbWorldPositions();
       const modeNow = latestPayloadRef.current.stageMode;
       const showOrbs = modeNow !== 'horizon';
-      const placedPills: Array<{ x: number; y: number }> = [];
+      let placedCount = 0;
 
       for (const id of ASSET_IDS) {
         const yOff = id === 'vn-bonds' && modeNow === 'surface' ? -16 : -22;
         const xNudge = id === 'vn-bonds' && modeNow === 'surface' ? -12 : 0;
         const pt = projectPoint2D(orbPositions[id], yOff);
         if (showOrbs && pt.ok) {
-          let ox = pt.x + xNudge;
+          const ox = pt.x + xNudge;
           let oy = pt.y;
-          for (const prev of placedPills) {
+          for (let i = 0; i < placedCount; i += 1) {
+            const prev = placedPills[i];
             if (Math.abs(ox - prev.x) < 142 && Math.abs(oy - prev.y) < 36) {
               oy = oy >= prev.y ? prev.y + 36 : prev.y - 36;
             }
           }
-          placedPills.push({ x: ox, y: oy });
+          placedPills[placedCount].x = ox;
+          placedPills[placedCount].y = oy;
+          placedCount += 1;
           applyPillPos(orbPillRefs.current[id], true, ox, oy);
         } else {
           applyPillPos(orbPillRefs.current[id], false, 0, 0);
@@ -577,16 +681,19 @@ function WealthFrontier3DStageInner({
 
       const tangencyPt = projectPoint2D(sceneHandle.getTangencyWorldPosition(), -28);
       if (modeNow === 'surface' && tangencyPt.ok) {
-        let tx = tangencyPt.x + 22;
+        const tx = tangencyPt.x + 22;
         let ty = tangencyPt.y;
         for (let pass = 0; pass < 2; pass += 1) {
-          for (const op of placedPills) {
+          for (let i = 0; i < placedCount; i += 1) {
+            const op = placedPills[i];
             if (Math.abs(tx - op.x) < 154 && Math.abs(ty - op.y) < 40) {
               ty = Math.min(ty, op.y - 40);
             }
           }
         }
-        placedPills.push({ x: tx, y: ty });
+        placedPills[placedCount].x = tx;
+        placedPills[placedCount].y = ty;
+        placedCount += 1;
         applyPillPos(tangencyPillRef.current, true, tx, ty);
       } else {
         applyPillPos(tangencyPillRef.current, false, 0, 0);
@@ -594,14 +701,17 @@ function WealthFrontier3DStageInner({
 
       const cursorPt = projectPoint2D(sceneHandle.getCursorWorldPosition(), -24);
       if (modeNow === 'surface' && cursorPt.ok) {
-        let kx = cursorPt.x;
+        const kx = cursorPt.x;
         let ky = cursorPt.y;
-        for (const op of placedPills) {
+        for (let i = 0; i < placedCount; i += 1) {
+          const op = placedPills[i];
           if (Math.abs(kx - op.x) < 146 && Math.abs(ky - op.y) < 38) {
             ky = ky <= op.y ? op.y - 38 : op.y + 38;
           }
         }
-        placedPills.push({ x: kx, y: ky });
+        placedPills[placedCount].x = kx;
+        placedPills[placedCount].y = ky;
+        placedCount += 1;
         applyPillPos(cursorPillRef.current, true, kx, ky);
       } else {
         applyPillPos(cursorPillRef.current, false, 0, 0);
@@ -645,6 +755,7 @@ function WealthFrontier3DStageInner({
 
   useEffect(() => {
     runtimeRef.current?.setPaused(isPaused);
+    foleyRef.current?.setSuspended(isPaused);
   }, [isPaused]);
 
   useEffect(() => {
@@ -654,6 +765,7 @@ function WealthFrontier3DStageInner({
       if (detail.action === 'toggle-pause') {
         setIsPaused((p) => !p);
       } else if (detail.action === 'reset-camera') {
+        cancelTourRef.current();
         sceneHandleRef.current?.resetOrbit();
       }
     };
@@ -661,8 +773,57 @@ function WealthFrontier3DStageInner({
     return () => window.removeEventListener(WAVE9_STAGE_CONTROL_EVENT, onControl);
   }, []);
 
+  const handleToggleSound = useCallback(() => {
+    const foley = foleyRef.current;
+    if (!foley) return;
+    const nextEnabled = foley.toggle();
+    setSoundEnabled(nextEnabled);
+    if (nextEnabled) {
+      foley.playPhaseChord(directorRef.current.activePhaseId);
+    }
+  }, []);
+
+  const handleToggleTour = useCallback(() => {
+    const cur = tourStateRef.current;
+    if (cur.active) {
+      cancelTourGracefully();
+      return;
+    }
+    const pose = sceneHandleRef.current?.getOrbitPose() ?? VAULT_TOUR_STOPS[3].pose;
+    const started = startVaultTour(pose, 0, cur.transitionSeq);
+    tourStateRef.current = started;
+    setTourState(started);
+    setIsPaused(false);
+    const stop = getVaultTourStop(0);
+    const syncedDir = selectActivityPhase(directorRef.current, stop.linkedPhaseId);
+    directorRef.current = syncedDir;
+    setDirectorState(syncedDir);
+    sceneHandleRef.current?.setActivityChoreography(stop.linkedPhaseId, 0);
+    foleyRef.current?.playTourStopCue(0);
+  }, [cancelTourGracefully]);
+
+  const handleJumpTourStop = useCallback((stopIndex: number) => {
+    const pose = sceneHandleRef.current?.getOrbitPose() ?? VAULT_TOUR_STOPS[3].pose;
+    const nextTour = jumpToTourStop(tourStateRef.current, pose, stopIndex);
+    tourStateRef.current = nextTour;
+    setTourState(nextTour);
+    setIsPaused(false);
+    const stop = getVaultTourStop(stopIndex);
+    const syncedDir = selectActivityPhase(directorRef.current, stop.linkedPhaseId);
+    directorRef.current = syncedDir;
+    setDirectorState(syncedDir);
+    sceneHandleRef.current?.setActivityChoreography(stop.linkedPhaseId, 0);
+    if (stop.linkedPhaseId === 'rebalance') {
+      setRebalanceFlared(true);
+      sceneHandleRef.current?.triggerRebalancePulse();
+    }
+    foleyRef.current?.playTourStopCue(stopIndex);
+    foleyRef.current?.playPhaseChord(stop.linkedPhaseId);
+  }, []);
+
   const handleRiskDialSlide = (dial: number) => {
     setRiskDialPct(dial);
+    foleyRef.current?.playRebalanceTick('subtle');
     startTransition(() => {
       const targetReturnDec = (5.4 + (dial / 100) * 9.8) / 100;
       const solved = solveFistaConstrainedSimplex({
@@ -685,6 +846,7 @@ function WealthFrontier3DStageInner({
   };
 
   const handleCashCapSlide = (capPct: number) => {
+    foleyRef.current?.playRebalanceTick('subtle');
     startTransition(() => {
       onChangeMaxCashCapPct(capPct);
       if (targetWeights['cash-reserve'] > capPct) {
@@ -694,6 +856,7 @@ function WealthFrontier3DStageInner({
   };
 
   const handleActiveSleeveTilt = (weightPct: number) => {
+    foleyRef.current?.playRebalanceTick('subtle');
     startTransition(() => {
       const effectiveWeight =
         selectedAssetId === 'cash-reserve' ? Math.min(maxCashCapPct, weightPct) : weightPct;
@@ -703,6 +866,7 @@ function WealthFrontier3DStageInner({
   };
 
   const handlePresetClick = (spec: (typeof MACRO_PRESET_SPECS)[number]) => {
+    foleyRef.current?.playRebalanceTick('crisp');
     startTransition(() => {
       onChangeMacroPreset(spec.id);
       const next =
@@ -722,6 +886,7 @@ function WealthFrontier3DStageInner({
       setRebalanceFlared(true);
       sceneHandleRef.current?.triggerRebalancePulse();
     }
+    foleyRef.current?.playPhaseChord(phaseId);
   }, []);
 
   const handleToggleAutoCycle = useCallback(() => {
@@ -737,10 +902,12 @@ function WealthFrontier3DStageInner({
     setDirectorState(next);
     sceneHandleRef.current?.setActivityChoreography('rebalance', 0);
     sceneHandleRef.current?.triggerRebalancePulse();
+    foleyRef.current?.playPhaseChord('rebalance');
     onGenerateRebalanceOrders();
   };
 
   const activePhaseSpec = getWealthActivityPhaseSpec(directorState.activePhaseId);
+  const activeTourStop = getVaultTourStop(tourState.stopIndex);
 
   const handleJumpWorkbenchClick = () => {
     setRebalanceFlared(true);
@@ -810,7 +977,10 @@ function WealthFrontier3DStageInner({
                       type="button"
                       data-testid={`stage-mode-${m.id}`}
                       aria-pressed={active}
-                      onClick={() => onChangeStageMode(m.id)}
+                      onClick={() => {
+                        cancelTourGracefully();
+                        onChangeStageMode(m.id);
+                      }}
                       className={`font-mono-tabular cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
                         active
                           ? m.id === 'cutaway'
@@ -826,6 +996,60 @@ function WealthFrontier3DStageInner({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                {/* Wave 19F: 4-Stop Guided Cinematic Camera Tour Pill */}
+                <button
+                  type="button"
+                  data-testid="stage-tour-toggle"
+                  aria-pressed={tourState.active}
+                  onClick={handleToggleTour}
+                  className={`font-mono-tabular inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    tourState.active
+                      ? 'border-[#C8A253] bg-[var(--zw-forest)] text-[var(--zw-forest-ink)]'
+                      : 'border-[var(--zw-border-strong)] bg-[var(--zw-bg)] text-[var(--zw-ink)] hover:border-[var(--zw-gold)] hover:text-[var(--zw-gold)]'
+                  }`}
+                >
+                  <CompassTourIcon
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      tourState.active ? 'text-[#E5C886]' : 'text-[var(--zw-gold)]'
+                    }`}
+                  />
+                  <span>
+                    {tourState.active
+                      ? `Tour ${activeTourStop.index + 1}/${VAULT_TOUR_STOPS.length}`
+                      : isVi
+                        ? 'Tour 3D'
+                        : 'Tour'}
+                  </span>
+                </button>
+
+                {/* Wave 19F: Opt-In Procedural Web Audio Swiss Vault Foley Pill (Muted by Default) */}
+                <button
+                  type="button"
+                  data-testid="stage-sound-toggle"
+                  aria-pressed={soundEnabled}
+                  onClick={handleToggleSound}
+                  className={`font-mono-tabular inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    soundEnabled
+                      ? 'border-[#C8A253] bg-[var(--zw-gold-soft)] text-[var(--zw-ink)]'
+                      : 'border-[var(--zw-border-strong)] bg-[var(--zw-bg)] text-[var(--zw-ink-muted)] hover:border-[var(--zw-gold)] hover:text-[var(--zw-ink)]'
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <VolumeOnIcon className="h-3.5 w-3.5 shrink-0 text-[var(--zw-forest)] dark:text-[var(--zw-gold)]" />
+                  ) : (
+                    <VolumeOffIcon className="h-3.5 w-3.5 shrink-0 text-[var(--zw-ink-muted)]" />
+                  )}
+                  <span>
+                    {soundEnabled
+                      ? isVi
+                        ? 'Âm Thanh: BẬT'
+                        : 'Sound: ON'
+                      : isVi
+                        ? 'Âm Thanh: TẮT'
+                        : 'Sound: OFF'}
+                  </span>
+                </button>
+
                 {/* Auto-Discovery altLighting Target: Obsidian Night <-> Zurich Daylight */}
                 <button
                   type="button"
@@ -957,11 +1181,49 @@ function WealthFrontier3DStageInner({
                 </div>
               </div>
 
-              {/* Bottom-Right Live Status Pill (100% clear of rear signboard & hero manifold, domMutated: true) */}
-              <div className="pointer-events-none absolute bottom-3 right-3 hidden flex-col items-end gap-1 sm:flex">
+              {/* Bottom-Right Live Status Pill + Active Guided Tour Viewpoint Controls (Solid Opaque Surface) */}
+              <div className="absolute bottom-3 right-3 hidden flex-col items-end gap-1.5 sm:flex">
+                {tourState.active && (
+                  <div
+                    data-testid="tour-active-banner"
+                    className="inline-flex w-fit items-center gap-2 rounded-xl border border-[#C8A253] bg-[#FCFBF8]/96 px-2.5 py-1.5 font-mono-tabular text-[10px] font-bold text-[#141A18] shadow-xs dark:border-[#C8A253]/80 dark:bg-[#0D1513]/96 dark:text-[#F5F2EA]"
+                  >
+                    <CompassTourIcon className="h-3.5 w-3.5 shrink-0 text-[var(--zw-gold)]" />
+                    <span className="whitespace-nowrap">
+                      {isVi ? activeTourStop.titleVi : activeTourStop.titleEn}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={isVi ? 'Chọn điểm dừng Tour 3D' : 'Select Guided Tour Stop'}
+                      className="inline-flex items-center gap-0.5 pl-1"
+                    >
+                      {VAULT_TOUR_STOPS.map((stop) => {
+                        const isCur = stop.index === activeTourStop.index;
+                        return (
+                          <button
+                            key={stop.id}
+                            type="button"
+                            data-testid={`tour-stop-${stop.index}`}
+                            aria-label={isVi ? stop.titleVi : stop.titleEn}
+                            aria-pressed={isCur}
+                            onClick={() => handleJumpTourStop(stop.index)}
+                            className={`h-5 cursor-pointer rounded px-1.5 text-[9.5px] font-bold transition-colors ${
+                              isCur
+                                ? 'bg-[#0F5132] text-[#F6F4EE]'
+                                : 'bg-[var(--zw-surface-elevated)] text-[var(--zw-ink-muted)] hover:text-[var(--zw-ink)]'
+                            }`}
+                          >
+                            {stop.code}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div
                   data-testid="hero-hud-status-pill"
-                  className="inline-flex w-fit items-center gap-2 rounded-full border border-[#C8A253]/70 bg-[#FCFBF8]/94 px-3 py-1 font-mono-tabular text-[10px] font-bold tracking-wider text-[#0F5132] shadow-xs dark:border-[#C8A253]/60 dark:bg-[#0D1513]/94 dark:text-[#E5C886]"
+                  className="pointer-events-none inline-flex w-fit items-center gap-2 rounded-full border border-[#C8A253]/70 bg-[#FCFBF8]/94 px-3 py-1 font-mono-tabular text-[10px] font-bold tracking-wider text-[#0F5132] shadow-xs dark:border-[#C8A253]/60 dark:bg-[#0D1513]/94 dark:text-[#E5C886]"
                 >
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
@@ -979,7 +1241,10 @@ function WealthFrontier3DStageInner({
                     type="button"
                     data-testid="zoom-in-3d"
                     aria-label={isVi ? 'Phóng to camera 3D' : 'Zoom in 3D camera'}
-                    onClick={() => sceneHandleRef.current?.nudgeZoom(-1.2)}
+                    onClick={() => {
+                      cancelTourGracefully();
+                      sceneHandleRef.current?.nudgeZoom(-1.2);
+                    }}
                     className="font-mono-tabular h-6 w-6 cursor-pointer rounded text-xs font-bold text-[var(--zw-ink)] hover:bg-[var(--zw-gold-soft)]"
                   >
                     +
@@ -988,7 +1253,10 @@ function WealthFrontier3DStageInner({
                     type="button"
                     data-testid="zoom-out-3d"
                     aria-label={isVi ? 'Thu nhỏ camera 3D' : 'Zoom out 3D camera'}
-                    onClick={() => sceneHandleRef.current?.nudgeZoom(1.2)}
+                    onClick={() => {
+                      cancelTourGracefully();
+                      sceneHandleRef.current?.nudgeZoom(1.2);
+                    }}
                     className="font-mono-tabular h-6 w-6 cursor-pointer rounded text-xs font-bold text-[var(--zw-ink)] hover:bg-[var(--zw-gold-soft)]"
                   >
                     -
@@ -996,7 +1264,10 @@ function WealthFrontier3DStageInner({
                   <button
                     type="button"
                     data-testid="reset-3d-camera"
-                    onClick={() => sceneHandleRef.current?.resetOrbit()}
+                    onClick={() => {
+                      cancelTourGracefully();
+                      sceneHandleRef.current?.resetOrbit();
+                    }}
                     className="font-mono-tabular inline-flex h-6 cursor-pointer items-center gap-1 rounded px-2 text-[10px] font-bold text-[var(--zw-ink)] hover:bg-[var(--zw-gold-soft)]"
                   >
                     <RefreshIcon className="h-3 w-3" />
